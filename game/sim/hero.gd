@@ -1,0 +1,51 @@
+class_name Hero extends Ent
+var slot := 0
+var kind := &"knight"
+var bot := false
+var hp := 10
+var max_hp := 10
+var stamina := 100.0
+var max_stamina := 100.0
+var winded := false
+var regen_wait := 0.0
+## normal, attack, skill, dodge, held, thrown, fall, hurt, ghost
+var state := &"normal"
+var t := 0.0
+var dur := 0.0
+var did_hit := false
+var combo := 0
+var combo_wait := 0.0
+var iframes := 1.5
+var stop := 0.0
+var carry: Ent = null
+var grab_cd := 0.0
+## While this runs nobody may pick this hero up. It never stops them grabbing things themselves.
+var lift_cd := 0.0
+## Seconds left inside the titan's mouth.
+var gulp := 0.0
+var gulper: Foe = null
+var ghost_cd := 0.0
+var buf := &""
+var buf_t := 0.0
+var inp := HeroInput.new()
+var prev := HeroInput.new()
+var safe := Vector2(11, 6.5)
+var relics: Array[StringName] = []
+var prompt := ""
+var kick := Vector2.ZERO
+var kill_count := 0
+var held_atk := 0.0
+var pour := 0.0
+var stats := new_stats()
+
+static func new_stats() -> Dictionary:
+	return {kills = 0, damage = 0.0, friends = 0, thrown = 0, pots = 0, gems = 0, deaths = 0, pits = 0, revives = 0, bowled = 0, combos = 0, boos = 0}
+
+func has(relic: StringName) -> bool:
+	return relics.has(relic)
+
+func alive() -> bool:
+	return state != &"ghost"
+
+func targetable() -> bool:
+	return state != &"ghost" and state != &"fall"

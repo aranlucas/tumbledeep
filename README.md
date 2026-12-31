@@ -1,5 +1,50 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="game/icon.svg" width="64" height="64" alt="">
 
-# rogue-heros
+# Tumbledeep
 
-Created in [T3 Code](https://t3.codes).
+A couch co-op dungeon romp for 1 to 4 players on one screen, inspired by *Rogue Heroes: Ruins of Tasos*. Everything is throwable, including your friends.
+
+![The Knight throws the Ranger across a pit to stand on a switch](docs/media/throw.gif)
+
+**[Watch the 46-second trailer, with sound](docs/media/trailer.mp4)**
+
+| | |
+|---|---|
+| ![Title screen with the controls](docs/media/title.png) | ![The village, with its five shops built](docs/media/village.png) |
+| ![Four heroes brawling in the Mossy Cellar](docs/media/cellar.png) | ![Bombugs exploding around Mother Morel](docs/media/mushrooms.png) |
+| ![The Slime King's shockwave](docs/media/slime-king.gif) | ![The Hungry Titan being fed bombs](docs/media/titan.gif) |
+| ![Archers taking aim over lava](docs/media/brawl.gif) | ![Dodging the Titan's shockwave](docs/media/titan.png) |
+
+All of this footage is computer players using the same buttons people do. Made with Godot 4.8.
+
+## Play
+
+```sh
+godot --headless --path game --import   # once, after downloading
+godot --path game
+```
+
+Press Attack to join. Two people can share a keyboard, and every connected controller is another seat.
+
+| | Move | Attack | Skill | Dodge | Grab / throw |
+|---|---|---|---|---|---|
+| Left keys | WASD | F | R | Space | G |
+| Right keys | Arrows | . | L | , | / |
+| Controller | Stick | X | Y | A | B |
+
+Esc or Start opens the menu: CPU buddies, leaving, volume, full screen.
+
+## Work on it
+
+- `game/sim` is the whole game with no drawing in it. Every tuning number is in `game/sim/data.gd`, every room in `game/sim/rooms.gd`.
+- `game/view`, `game/ui` and `game/audio` draw and play what the simulation reports.
+- `game/tests/playtest.sh runs=2 skill=0.6` has bots play full runs at every party size and prints win rates, times and stalls.
+- `godot --headless --path game -s tests/unstick.gd` checks nobody can be trapped inside a wall, and `tests/relics.gd` that people joining or leaving never block the stairs, and `tests/grab.gd` that Grab picks objects before friends.
+- `game/tests/shots.sh NAME bots=4 floor=2 room=boss every=0.5 secs=20` saves screenshots to `.playtest/NAME`.
+- `godot --path game --fixed-fps 60 --write-movie OUT/f.png --quit-after 1800 -- bots=4 floor=2 room=boss seed=13` records 30 seconds of play as frames plus sound. `OUT` must be a full path to a folder that exists.
+- `modelkit/blender` and `modelkit/props` are Blender scripts that build every character, building and prop. Each has its own instructions.
+- `game/pixel` turns the 3D scene into pixel art: outlines, one 64-colour palette, and hand-drawn-style room tiles. After a palette change, run `godot --headless --path game -s pixel/bake_table.gd`.
+- `bun tools/make_audio.ts` regenerates all sound and music.
+- The design is in [docs/DESIGN.md](docs/DESIGN.md).
+
+The fonts are Press Start 2P and Silkscreen, with their licences in `game/ui/fonts`. The palette is Resurrect 64 by Kerrie Lake.
