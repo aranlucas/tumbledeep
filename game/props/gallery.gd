@@ -1,6 +1,43 @@
 extends Node3D
 const Prop = preload("res://props/prop_model.gd")
 const GROUPS = {
+	"larder":
+	[
+		"snowpine",
+		"icespike",
+		"snowdrift",
+		"ham",
+		"fishbarrel",
+		"snowpine:large",
+		"icespike:large",
+		"snowdrift:large",
+		"ham:large",
+		"fishbarrel:large"
+	],
+	"clockwork":
+	[
+		"gearstack",
+		"pipes",
+		"boiler",
+		"cog",
+		"clock",
+		"gearstack:large",
+		"pipes:large",
+		"boiler:large",
+		"cog:large",
+		"clock:large"
+	],
+	"finds":
+	[
+		"relic_popcorn",
+		"relic_spring",
+		"relic_ember",
+		"relic_drum",
+		"relic_quilt",
+		"relic_ladle",
+		"snowball",
+		"gear"
+	],
 	"dungeon":
 	[
 		"pot",
@@ -139,7 +176,7 @@ func _ready():
 	if capture:
 		shots()
 	else:
-		show_group("dungeon")
+		show_group(GROUPS.keys()[0])
 
 
 func show_group(group):
@@ -147,7 +184,16 @@ func show_group(group):
 		pair[0].free()
 	actors.clear()
 	var entries = GROUPS[group]
-	var cols = {"dungeon": 6, "village": 5, "treasures": 5, "nature": 5, "doors": 3}[group]
+	var cols = {
+		"dungeon": 6,
+		"village": 5,
+		"treasures": 5,
+		"nature": 5,
+		"doors": 3,
+		"clockwork": 5,
+		"larder": 5,
+		"finds": 4
+	}[group]
 	cam.size = 15.
 	if group == "village":
 		entries = []
@@ -161,10 +207,18 @@ func show_group(group):
 		var prop = Prop.create(kind, Color.GOLD if state == "gold" else Color.WHITE)
 		add_child(prop)
 		if kind.begins_with("gate"):
-			prop.add_child(Prop.create("doorframe_side" if kind.ends_with("_side") else "doorframe"))
+			prop.add_child(
+				Prop.create("doorframe_side" if kind.ends_with("_side") else "doorframe")
+			)
 		var x = (i % cols + .5) / cols
 		var y = (floorf(i / float(cols)) + .5) / rows
+		if state == "large":
+			prop.scale = Vector3.ONE * 2
 		var baseline = 14 if group == "village" and i >= 5 else 10
+		if group in ["clockwork", "larder"]:
+			baseline = round(prop.height * prop.scale.y * 6.88)
+		if capture:
+			print(kind, " height ", prop.height)
 		prop.position = Vector3(
 			round((x - .5) * 640) / 24.,
 			0,

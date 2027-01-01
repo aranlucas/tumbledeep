@@ -26,11 +26,13 @@ static func step(w: World, e: Foe, p: Hero, dt: float) -> void:
 	e.cd -= dt * (1.35 if rage else 1.0)
 	if rage and not e.raged:
 		e.raged = true; w.emit(&"roar", e.pos)
-		_call(w, {&"slimeking": [&"slime"], &"morel": [&"slime", &"bombug"], &"titan": [&"bombug"]}[e.kind], 1 + n)
+		_call(w, {&"slimeking": [&"slime"], &"morel": [&"slime", &"bombug"], &"titan": [&"bombug"], &"yeti": [&"penguin", &"snowling"], &"tick": [&"bombug"], &"tock": [&"cogling"]}[e.kind], 1 + n)
 	match e.kind:
 		&"slimeking": _slime(w, e, p, n, rage, dt)
 		&"morel": _morel(w, e, p, n, rage, dt)
 		&"titan": _titan(w, e, p, n, rage)
+		&"yeti": _yeti(w, e, p, n, rage, dt)
+		&"tick", &"tock": _twin(w, e, p, n, rage, dt)
 
 ## Leaps on people, leaves a ring to dodge through, then sits dazed.
 static func _slime(w: World, e: Foe, p: Hero, n: int, rage: bool, dt: float) -> void:
@@ -111,3 +113,78 @@ static func _titan(w: World, e: Foe, p: Hero, n: int, rage: bool) -> void:
 				e.enter(&"windup", 0.9 if rage else 1.15); w.emit(&"windup", e.pos, {s = e.kind})
 				for q: Hero in w.targets().slice(0, 3): w.zone(&"slam", q.pos, 1.75, e.dur, 2)
 				if n == 1 or rage: w.zone(&"slam", (p.pos + Vector2(w.rng.randf_range(-4, 4), w.rng.randf_range(-3, 3))).clamp(Vector2(2, 4), Vector2(20, 11)), 1.75, e.dur, 2)
+
+## Snowballs that lock people in ice, or a long bouncing roll that leaves him sat down and dizzy.
+static func _yeti(w: World, e: Foe, p: Hero, n: int, rage: bool, dt: float) -> void:
+	match e.state:
+		&"windup": if e.t >= e.dur: e.enter(&"attack", 1.0); e.n = 0; w.emit(&"slam", e.pos); w.zone(&"ring", e.pos, 1.2, 1.0, 1)
+		&"attack":
+			if e.n < (2 if rage else 1) and e.t >= 0.15 + e.n * 0.4:
+				var k := 5 + n; w.emit(&"spit", e.pos)
+				for i in k: var d := Vector2.from_angle((p.pos - e.pos).angle() + TAU * i / k + e.n * PI / k); w.shoot({kind = &"snowball", pos = e.pos + d * 1.4, vel = d * 5.4, r = 0.3, dmg = 1, foe = true, life = 3.0})
+				e.n += 1
+			if e.t < e.dur: return
+			e.enter(&"idle"); e.cd = 1.1
+			if rage: for q: Hero in w.targets(): w.zone(&"slam", q.pos, 1.3, 1.0, 1)
+		&"windup2":
+			if e.t < e.dur * 0.75: e.aim = (p.pos - e.pos).angle(); e.face = e.aim
+			if e.t >= e.dur: e.enter(&"attack2", 3.4 if rage else 2.7); e.n = 0; w.emit(&"charge", e.pos)
+		&"attack2":
+			var d := Vector2.from_angle(e.aim); var s := d * (9.6 if rage else 8.4) * dt; var was := d
+			if w.move(e, Vector2(s.x, 0)): d.x = -d.x
+			if w.move(e, Vector2(0, s.y)) or (e.pos.y <= 3.4 and d.y < 0.0): d.y = -d.y
+			if d != was: e.n += 1; w.emit(&"crash", e.pos); e.aim = lerp_angle(d.angle(), (p.pos - e.pos).angle(), 0.35)
+			e.face = e.aim; _crush(w, e, 0.0, 2)
+			for o in w.room.things: if o.kind == &"pot" and not o.dead and not o.held_by and o.pos.distance_to(e.pos) < e.r + o.r: o.dead = true; w.emit(&"pot", o.pos)
+			if e.t >= e.dur or e.n >= 5:
+				w.emit(&"slam", e.pos); e.enter(&"stun", 2.7); e.cd = 0.8
+				if _minions(w) < 1 + n: _call(w, [&"penguin", &"snowling", &"slime"], 1 + n / 2)
+		_:
+			if e.cd > 0.0: _stalk(w, e, p, dt); return
+			if w.chance(0.5): e.enter(&"windup", 0.85)
+			else: e.enter(&"windup2", 0.9)
+			w.emit(&"windup", e.pos, {s = e.kind})
+
+## Two clockwork knights. Beat one and it stops, but the other walks over and winds it up again: stop both, or knock the key out of its hand.
+static func _twin(w: World, e: Foe, p: Hero, n: int, rage: bool, dt: float) -> void:
+	var other := w.twin(e); var tick := e.kind == &"tick"
+	match e.state:
+		&"rewind":
+			if not other or not other.down: e.enter(&"idle"); return
+			e.face = (other.pos - e.pos).angle()
+			if e.t < e.dur: return
+			other.down = false; other.hp = roundf(other.max_hp * 0.4); other.enter(&"idle"); other.cd = 1.2; e.enter(&"idle"); e.cd = 1.5; w.emit(&"rewound", other.pos)
+			return
+		&"windup":
+			if e.t < e.dur: return
+			e.enter(&"attack", 0.9); e.n = 0
+			if not tick: w.emit(&"slam", e.pos); w.zone(&"ring", e.pos, 1.2, 1.3, 1)
+		&"attack":
+			if tick and e.n < (3 if rage else 2) and e.t >= e.n * 0.28:
+				var k := 2 + n; w.emit(&"shoot", e.pos)
+				for i in k: var d := Vector2.from_angle((p.pos - e.pos).angle() + (i - (k - 1) / 2.0) * 0.42 + e.n * 0.2); w.shoot({kind = &"gear", pos = e.pos + d, vel = d * 6.2, r = 0.28, dmg = 1, foe = true, life = 2.6})
+				e.n += 1
+			if not tick and rage and e.n == 0 and e.t > 0.45: e.n = 1; w.zone(&"ring", e.pos, 1.2, 1.3, 1); w.emit(&"slam", e.pos)
+			if e.t >= e.dur: e.enter(&"idle"); e.cd = 1.3
+			return
+		&"windup2":
+			if e.t < e.dur * 0.7: e.aim = (p.pos - e.pos).angle(); e.face = e.aim
+			if e.t >= e.dur: e.enter(&"attack2", 1.1 if tick else 2.6); w.emit(&"charge", e.pos)
+			return
+		&"attack2":
+			if tick:
+				var hit := w.move(e, Vector2.from_angle(e.aim) * 12.0 * dt); _crush(w, e, 0.15, 2)
+				if hit or e.t >= e.dur: w.emit(&"crash", e.pos); e.enter(&"stun", 1.8 if hit else 0.9); e.cd = 0.9
+			else:
+				w.move(e, (p.pos - e.pos).normalized() * (4.2 if rage else 3.6) * dt); _crush(w, e, 0.45, 2)
+				if e.t >= e.dur: e.enter(&"stun", 1.9); e.cd = 0.9
+			return
+		_:
+			if other and other.down and other.t > 4.0 and e.cd < 1.0:
+				if e.pos.distance_to(other.pos) < e.r + other.r + 0.5: e.enter(&"rewind", 4.5 - 0.4 * n); w.emit(&"winding", e.pos)
+				else: e.state = &"move"; w.move(e, w.steer(e.pos, other.id, other.pos) * 2.6 * dt); e.face = (other.pos - e.pos).angle(); _crush(w, e, -0.1, 1)
+				return
+			if e.cd > 0.0 or (other and other.busy() and not rage): _stalk(w, e, p, dt); return
+			if w.chance(0.5): e.enter(&"windup", 0.8 if tick else 0.95)
+			else: e.enter(&"windup2", 0.85)
+			w.emit(&"windup", e.pos, {s = e.kind})

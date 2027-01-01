@@ -8,12 +8,19 @@ const MY := 2
 const COLS := World.W + MX * 2
 const ROWS := World.H + MY * 2
 const FACE := 16
+## Looks are listed by floor, with the village last.
+const TOWN := 5
+## Alpha values that tell the shader a texel rides a moving belt, east or west.
+const EAST := 0.7
+const WEST := 0.6
 
 ## slab: grout, dark, base, light, glint.  face: gap, dark, base, light.  top: deep, dark, base, light, glint.  moss: dark, base, light
 const LOOK := [
 	{slab = ["374e4a", "547e64", "92a984", "b2ba90", "c7dcd0"], face = ["313638", "374e4a", "547e64", "92a984"], top = ["165a4c", "239063", "1ebc73", "91db69", "cddf6c"], moss = ["239063", "1ebc73", "91db69"], pit = ["313638", "323353", "2e222f"], rock = ["547e64", "374e4a", "313638"], flowers = ["f9c22b", "ffffff", "ed8099"]},
 	{slab = ["45293f", "6b3e75", "905ea9", "a884f3", "eaaded"], face = ["2e222f", "45293f", "6b3e75", "905ea9"], top = ["45293f", "753c54", "a24b6f", "cf657f", "ed8099"], moss = ["0b5e65", "0b8a8f", "30e1b9"], pit = ["323353", "2e222f", "2e222f"], rock = ["6b3e75", "45293f", "323353"], flowers = ["30e1b9", "8ff8e2", "fdcbb0"]},
+	{slab = ["625565", "7f708a", "9babb2", "c7dcd0", "ffffff"], face = ["323353", "484a77", "4d65b4", "4d9be6"], top = ["323353", "4d65b4", "4d9be6", "c7dcd0", "ffffff"], moss = ["8fd3ff", "c7dcd0", "ffffff"], pit = ["484a77", "323353", "2e222f"], rock = ["4d65b4", "484a77", "323353"], flowers = ["ffffff", "8ff8e2", "4d9be6"], frost = true},
 	{slab = ["3e3546", "625565", "966c6c", "ab947a", "fdcbb0"], face = ["2e222f", "3e3546", "6e2727", "9e4539"], top = ["45293f", "6e2727", "7a3045", "9e4539", "cd683d"], moss = ["6e2727", "b33831", "f57d4a"], pit = ["fb6b1d", "f79617", "f9c22b"], rock = ["6e2727", "45293f", "b33831"], flowers = ["f79617", "fbb954", "ea4f36"], liquid = true},
+	{slab = ["2e222f", "313638", "374e4a", "547e64", "92a984"], face = ["4c3e24", "9e4539", "cd683d", "fbb954"], top = ["2e222f", "3e3546", "625565", "966c6c", "f9c22b"], moss = ["0b5e65", "0b8a8f", "0eaf9b"], pit = ["45293f", "323353", "2e222f"], rock = ["9e4539", "4c3e24", "3e3546"], flowers = ["f9c22b", "fbb954", "0eaf9b"], works = true},
 	{slab = ["9e4539", "cd683d", "e6904e", "fbb954", "fdcbb0"], face = ["165a4c", "239063", "1ebc73", "91db69"], top = ["165a4c", "1ebc73", "91db69", "cddf6c", "fbff86"], moss = ["1ebc73", "91db69", "cddf6c"], pit = ["4d65b4", "4d9be6", "8fd3ff"], rock = ["9e4539", "7a3045", "4d65b4"], flowers = ["ffffff", "f9c22b", "f04f78"], liquid = true},
 ]
 var room: Room
@@ -88,13 +95,15 @@ func _ground() -> void:
 		for i in World.W:
 			if gap(i, j): _pit(i, j)
 			elif at(i, j) == World.SPIKE: _grate(i, j)
+			elif at(i, j) == World.ICE: _sheet(i, j)
 	if town: _pond()
 	else: _growth()
+	for j in World.H: for i in World.W: if belt(i, j): _belt(i, j)
 	# The foot of every wall sits in shade.
 	for j in range(1, World.H):
 		for i in World.W:
-			if wall(i, j - 1) and not wall(i, j) and not gap(i, j): _shade((i + MX) * T, (j + MY) * T, T, 5)
-			if wall(i - 1, j) and not wall(i, j) and not gap(i, j): _shade((i + MX) * T, (j + MY) * T, 3, T)
+			if wall(i, j - 1) and not wall(i, j) and not gap(i, j) and not belt(i, j): _shade((i + MX) * T, (j + MY) * T, T, 5)
+			if wall(i - 1, j) and not wall(i, j) and not gap(i, j) and not belt(i, j): _shade((i + MX) * T, (j + MY) * T, 3, T)
 
 ## Drop a patch one step down the slab ramp.
 func _shade(x: int, y: int, w: int, h: int) -> void:
@@ -143,6 +152,48 @@ func _slab(x: int, y: int, w: int, h: int) -> void:
 	elif r > 0.86:
 		# A chipped corner.
 		for k in 4: box(ground, x + w - 2 - k, y + h - 6 + k, k + 1, 1, c(s[0]))
+
+func belt(i: int, j: int) -> bool: return at(i, j) == World.BELT_E or at(i, j) == World.BELT_W
+
+## A frozen puddle: glassy blue, a bright rim of frost, and long slanting glints.
+func _sheet(i: int, j: int) -> void:
+	var x := (i + MX) * T; var y := (j + MY) * T
+	box(ground, x, y, T, T, c("8fd3ff"))
+	for b in T:
+		for a in T:
+			# Glints run across tile borders, so a big sheet reads as one piece.
+			var k := (x + a) * 2 + (y + b) * 3 + int(sin((y + b) * 0.21) * 5.0)
+			var m := posmod(k, 97)
+			if m < 7: dot(ground, x + a, y + b, c("ffffff"))
+			elif m > 40 and m < 44: dot(ground, x + a, y + b, c("c7dcd0"))
+			elif posmod(k + 31, 173) < 16: dot(ground, x + a, y + b, c("4d9be6"))
+	var ice := func(a: int, b: int) -> bool: return at(a, b) == World.ICE
+	for a in T:
+		var n := 2 + (a * 5 + i * 3) % 3
+		if not ice.call(i, j - 1): box(ground, x + a, y, 1, n, c("ffffff")); dot(ground, x + a, y + n, c("4d9be6"))
+		if not ice.call(i, j + 1): box(ground, x + a, y + T - n, 1, n, c("ffffff")); dot(ground, x + a, y + T - n - 1, c("c7dcd0"))
+		if not ice.call(i - 1, j): box(ground, x, y + a, n, 1, c("ffffff")); dot(ground, x + n, y + a, c("4d9be6"))
+		if not ice.call(i + 1, j): box(ground, x + T - n, y + a, n, 1, c("ffffff")); dot(ground, x + T - n - 1, y + a, c("c7dcd0"))
+
+## A conveyor tile: still rails, and a ribbed rubber belt with arrows that the shader scrolls along.
+func _belt(i: int, j: int) -> void:
+	var x := (i + MX) * T; var y := (j + MY) * T; var east := at(i, j) == World.BELT_E
+	var top_rail := not belt(i, j - 1); var low_rail := not belt(i, j + 1); var a := EAST if east else WEST
+	for b in T:
+		for k in T:
+			var col := c("3e3546")
+			if k % 8 == 0: col = c("2e222f")
+			elif k % 8 == 1: col = c("625565")
+			var d := absi(b - 12); var tip := 15 - d if east else 8 + d
+			if d < 6 and (k == tip or k == (tip - 1 if east else tip + 1)): col = c("f9c22b")
+			ground.set_pixel(x + k, y + b, Color(col, a))
+	if top_rail: box(ground, x, y, T, 1, c("2e222f")); box(ground, x, y + 1, T, 2, c("e6904e")); box(ground, x, y + 3, T, 1, c("9e4539"))
+	if low_rail: box(ground, x, y + T - 4, T, 1, c("fbb954")); box(ground, x, y + T - 3, T, 2, c("cd683d")); box(ground, x, y + T - 1, T, 1, c("2e222f"))
+	if belt(i - 1, j) and belt(i + 1, j): return
+	for e: Array in [[i - 1, x], [i + 1, x + T - 3]]: if not belt(e[0], j): box(ground, e[1], y + 1, 3, T - 2, c("cd683d")); box(ground, e[1] + 1, y + 2, 1, T - 4, c("fbb954"))
+
+func _rivets(x: int, y: int) -> void:
+	for q: Vector2i in [Vector2i(3, 3), Vector2i(19, 3), Vector2i(3, 18), Vector2i(19, 18)]: box(ground, x + q.x, y + q.y, 2, 2, c("2e222f")); dot(ground, x + q.x, y + q.y, c("fbb954"))
 
 func _grate(i: int, j: int) -> void:
 	var x := (i + MX) * T; var y := (j + MY) * T; var s: Array = look.slab
@@ -193,11 +244,18 @@ func _growth() -> void:
 	var m: Array = look.moss; var lava: bool = look.has("liquid"); var spore: bool = look.moss[0] == "0b5e65"
 	for n in 60:
 		var i := rng.randi_range(1, World.W - 2); var j := rng.randi_range(1, World.H - 2)
-		if gap(i, j) or wall(i, j) or at(i, j) == World.SPIKE: continue
+		if gap(i, j) or wall(i, j) or at(i, j) in [World.SPIKE, World.ICE, World.BELT_E, World.BELT_W]: continue
 		var near := wall(i - 1, j) or wall(i + 1, j) or wall(i, j - 1) or wall(i, j + 1) or gap(i, j - 1) or gap(i, j + 1)
 		if not near and rng.randf() < 0.75: continue
 		var x := (i + MX) * T + rng.randi_range(5, 17); var y := (j + MY) * T + rng.randi_range(6, 18)
-		if lava:
+		if look.has("frost"):
+			# Drifts of snow in the corners and along the joints.
+			for k in rng.randi_range(2, 4): _blob(ground, x + rng.randi_range(-7, 7), y + rng.randi_range(-3, 3), rng.randi_range(3, 7), rng.randi_range(2, 3), ["9babb2", "ffffff", "ffffff"])
+		elif look.has("works"):
+			# Riveted plates, and verdigris weeping from the joints.
+			if n % 2 == 0: _rivets((i + MX) * T, (j + MY) * T)
+			else: for k in rng.randi_range(1, 2): _blob(ground, x + rng.randi_range(-6, 6), y + rng.randi_range(-3, 3), rng.randi_range(2, 4), rng.randi_range(1, 3), m)
+		elif lava:
 			if n % 3 == 0: _vein(x, y, m)
 		elif spore:
 			for k in rng.randi_range(1, 3): _shroom(x + k * 6 - 6, y + rng.randi_range(-3, 3), m)

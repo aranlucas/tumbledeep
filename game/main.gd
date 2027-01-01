@@ -147,7 +147,7 @@ func _physics_process(dt: float) -> void:
 	var from := w.events.size()
 	w.step(inputs)
 	for e: Dictionary in w.events.slice(from): _notice(e)
-	sound.music("town" if w.scene == &"town" else "boss" if w.room.type == &"boss" and not w.room.cleared else "floor%d" % w.floor_n)
+	sound.music("town" if w.scene == &"town" else "boss" if w.room.type == &"boss" and not w.room.cleared else GameData.FLOORS[w.floor_n].song)
 
 func _notice(e: Dictionary) -> void:
 	match e.type:
@@ -155,11 +155,11 @@ func _notice(e: Dictionary) -> void:
 		&"boss": hud.banner(e.s, "", Color("ff6a6a"))
 		&"clear": 
 			if w.room.type != &"boss": hud.notice("Room clear!", Color("a8f59a"))
-			else: hud.banner("Victory!", "Take one relic each" if w.floor_n < 2 else "", Color("a8f59a"))
-		&"bossdead": _slow = 1.1; if w.floor_n == 2: sound.play(&"win")
+			else: hud.banner("Victory!", "Take one relic each" if w.floor_n < GameData.FLOORS.size() - 1 else "", Color("a8f59a"))
+		&"bossdead": _slow = 1.1; if w.floor_n == GameData.FLOORS.size() - 1: sound.play(&"win")
 		&"built": _save(); hud.banner(GameData.BUILDINGS[e.s].name + (" is open!" if e.n == 1 else " grew!"), GameData.BUILDINGS[e.s].perks[e.n - 1])
 		&"over", &"scene": _save()
-		&"enter": if e.first and w.room.type == &"puzzle": hud.notice({&"plates": "Light every plate at once", &"island": "Get someone to the chest", &"vault": "Something needs exploding", &"gongs": "Ring every gong"}[w.room.tpl], Color("a9d4ff"))
+		&"enter": if e.first and w.room.type == &"puzzle": hud.notice({&"plates": "Light every plate at once", &"island": "Get someone to the chest", &"vault": "Something needs exploding", &"gongs": "Ring every gong", &"coop": "Throw every chicken home"}[w.room.tpl], Color("a9d4ff"))
 		&"wave": hud.notice("Here come more!", Color("ffb06a"))
 		&"key": hud.notice("Got the key! Find the boss door")
 

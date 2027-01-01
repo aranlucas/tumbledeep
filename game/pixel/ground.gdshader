@@ -8,6 +8,14 @@ uniform vec4 liquid_c : source_color = vec4(0.0);
 uniform vec3 shade = vec3(0.60, 0.58, 0.78);
 void fragment() {
 	vec4 t = texture(paint, UV);
+	if (t.a > 0.55 && t.a < 0.75) {
+		// A belt: slide the picture along inside its own 24 pixel tile, one whole pixel at a time.
+		ivec2 size = textureSize(paint, 0);
+		ivec2 q = ivec2(floor(UV * vec2(size)));
+		int go = int(floor(TIME * 55.0)) % 24;
+		int k = ((q.x % 24) + (t.a > 0.65 ? 24 - go : go)) % 24;
+		t = texelFetch(paint, ivec2(q.x - q.x % 24 + k, q.y), 0);
+	}
 	vec3 c = t.rgb;
 	ROUGHNESS = 1.0;
 	if (t.a < 0.5) {

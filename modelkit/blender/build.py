@@ -12,7 +12,16 @@ heroes = ["knight", "ranger", "mage", "reaper"]
 foes = ["slime", "skeleton", "archer", "bat", "spitter", "boar", "bombug"]
 bosses = ["slimeking", "morel", "titan"]
 people = ["builder", "smith", "healer", "monk", "tailor"]
-kinds = heroes + foes + bosses + people + ["ghost", "skull"]
+expansion = {
+    "penguin": 1.16,
+    "snowling": 1.41,
+    "cogling": 1.31,
+    "kettle": 1.17,
+    "yeti": 3.55,
+    "tick": 2.98,
+    "tock": 2.84,
+}
+kinds = heroes + foes + bosses + people + ["ghost", "skull"] + list(expansion)
 defaults = dict(knight=15, ranger=31, mage=47, reaper=52, ghost=42, skull=15)
 S = (-1, 1)
 # Paint index 100+ is greyscale fabric, multiplied by the seat colour.
@@ -902,8 +911,420 @@ def boss():
             spike(28, s * 7, 2, 6, 5, 18, 6, 90, 0, -s * 14)
 
 
+def penguin():
+    orb(44, 0, 11, 0, 21, 20, 18)
+    orb(9, 0, 10, 4, 16, 16, 13)
+    loft([10, 14, 15, 12], 0, 16, 0, [(-2, 20, 18), (1, 22, 19), (3, 19, 17)])
+    bar(15, (-6, 16, -6), (-15, 12, -13), 4)
+    bar(18, (-14, 12, -12), (-16, 11, -14), 4)
+    boots(17, 5, 2, 3)
+    for s in S:
+        joint("arm" + str(s), pos=(9 * s, 14, 0))
+        orb(45, 2 * s, -4, 0, 6, 14, 7, rz=18 * s)
+    joint("mask", pos=(0, 22, 1), rot=(-39, 0, 0))
+    orb(44, 0, 0, 0, 22, 17, 18)
+    for s in S:
+        orb(9, s * 4, -1, 6, 11, 12, 7)
+        box(0, s * 4, 0, 10, 3, 3, 1)
+        box(0, s * 4, 2, 10, 6, 2, 1, rz=s * 12)
+    loft([16, 16, 18, 18], 0, -2, 11, [(-3, 3, 4), (0, 9, 7), (2, 6, 5)], rz=7)
+    spike(45, 1, 9, -2, 5, 7, 4, rz=-38)
+
+
+def snowling():
+    orb(8, 0, 9, 0, 23, 18, 21)
+    for y in [6, 12]:
+        box(44, 0, y, 10.4, 3, 3, 2)
+    orb(40, 0, 17, 0, 22, 6, 20)
+    box(42, 6, 13, 9, 5, 11, 3, rz=15)
+    joint("mask", pos=(-1, 23, 0), rot=(-37, 0, 8))
+    orb(9, 0, 0, 0, 22, 18, 19)
+    stamp(
+        [".##.....##.", ".##.....##.", "...........", "#.........#", "..#.....#..", "....###...."],
+        {".": 9, "#": 0},
+        0,
+        -1,
+        9.7,
+        16,
+        10,
+    )
+    spike(16, 1, 0, 14, 5, 11, 5, 90, 12)
+    loft(
+        [44, 45, 7, 44, 46, 45], 0, 6, 0, [(0, 20, 17), (2, 20, 17), (3, 16, 14), (7, 14, 13), (9, 14, 13)], rz=10
+    )
+    box(7, 8, 12, 0, 9, 2, 3, rz=10)
+    box(42, 0, 10, 7, 4, 4, 2, rz=10)
+    for s in S:
+        joint("arm" + str(s), pos=(9 * s, 14, 0))
+        bar(20, (0, 0, 0), (9 * s, 7, 2), 3)
+        bar(20, (5 * s, 4, 1), (5 * s, 9, 2), 2)
+        orb(14, 9 * s, 7, 2, 6, 6, 6)
+    joint("snow")
+    orb(48, 0, 0, 0, 12, 12, 12)
+    orb(9, 0, 2, 0, 11, 10, 11)
+
+
+def yeti():
+    joint("chef")
+    orb(48, 0, 29, 0, 61, 51, 50)
+    orb(9, 0, 31, 0, 57, 51, 53)
+    # Tomato-splashed apron with striped ties and a steel ladle.
+    box(39, 0, 22, 24, 39, 34, 7, -13, cut=5)
+    stamp(
+        ["..r........", "rrRr.......", ".rr...r....", ".....rrRr..", ".......r...", "...r......."],
+        {".": 40, "r": 11, "R": 15},
+        0,
+        20,
+        29,
+        32,
+        19,
+        -13,
+    )
+    box(14, 0, 22, -1, 60, 7, 52, cut=3)
+    for s in S:
+        bar(39, (s * 17, 30, 22), (s * 19, 48, 9), 6)
+        joint("boot" + str(s), "chef", (s * 19, 8, 7))
+        orb(47, 0, 0, 0, 24, 16, 29)
+        for i in [-1, 0, 1]:
+            orb(48, i * 6, -1, 12, 6, 9, 8)
+        use("chef")
+        orb(14, s * 8, 23, -26, 16, 12, 10, rz=s * 27)
+    bar(44, (-20, 30, 28), (-27, 13, 28), 4)
+    orb(7, -27, 12, 28, 13, 14, 8)
+    orb(45, -27, 12, 31, 9, 10, 4)
+    for s in S:
+        joint("arm" + str(s), "chef", (30 * s, 38, 0))
+        orb(9, 6 * s, -6, 1, 24, 37, 28, rz=20 * s)
+        for i in [-1, 0, 1]:
+            spike(8, 6 * s + i * 7, -14, 11, 10, 17, 9, 180)
+        orb(46, 10 * s, -22, 7, 26, 23, 26)
+        for i in [-1, 0, 1]:
+            orb(47, 10 * s + i * 7, -21, 17, 8, 15, 9)
+        orb(48, s * 1, -19, 14, 10, 11, 11)
+    joint("mask", "chef", (0, 50, 6), (-38, 0, 0))
+    orb(48, 0, 0, 0, 62, 45, 52)
+    box(46, 0, -2, 23, 49, 33, 11, cut=10)
+    for s in S:
+        orb(48, s * 30, 2, 0, 11, 15, 12)
+        spike(9, s * 24, -8, 22, 13, 29, 12, 180, 0, s * 12)
+        box(0, s * 11, 1, 29, 7, 10, 2, cut=1)
+        box(28, s * 11, 2, 30, 4, 5, 2)
+        box(9, s * 11, 8, 31, 22, 6, 6, rz=s * 18, cut=2)
+        spike(9, s * 10, -9, 31, 6, 10, 6)
+    box(44, 0, -11, 29, 24, 8, 3, cut=3)
+    orb(47, 0, -4, 30, 13, 8, 9)
+    for i in range(-2, 3):
+        spike(9, i * 7, -17 + abs(i) * 2, 22, 11, 18, 11, 180)
+    joint("hat", "mask", (0, 19, -1), (0, 0, -7))
+    loft([8, 14, 9, 8], 0, 0, 0, [(0, 39, 38), (8, 39, 38), (17, 37, 35)])
+    for i in [-1, 0, 1]:
+        orb(9, i * 14, 22 - abs(i) * 3, 0, 24, 23, 39)
+    diamond(18, 0, 6, 20, 9, 10, 3)
+    joint("ball", pos=(0, 35, 0))
+    loft(
+        [47, 48, 8, 9, 9, 9, 9, 8],
+        0,
+        0,
+        0,
+        [(y, 2 * r, 2 * r) for y, r in [(-35, 10), (-26, 24), (-14, 32), (0, 35), (14, 32), (26, 24), (35, 10)]],
+        n=12,
+    )
+    for i in range(8):
+        a = i * pi / 4
+        orb(48 if i % 2 else 8, (-1) ** i * 9, 32 * cos(a), 32 * sin(a), 19, 10, 13, i * 45)
+    for s in S:
+        orb(47, s * 32, 2, 3, 11, 20, 19)
+    joint("spray", pos=(0, 10, 0))
+    for i in range(8):
+        a = i * pi / 4
+        orb(9, 53 * sin(a), 0, 53 * cos(a), 11, 11, 11)
+
+
+def key(y, z, size):
+    b = size
+    bar(20, (0, y, z), (0, y - 6 * b, z + 13 * b), 4 * b)
+    joint("key", pos=(0, y, z), rot=(-64, 0, 0))
+    box(18, 0, 0, 0, 7 * b, 5 * b, 4 * b)
+    for s in S:
+        box(18, s * 5 * b, 0, 0, 9 * b, 10 * b, 3 * b, cut=2 * b, side=21)
+        box(10, s * 5 * b, 0, 0, 4 * b, 5 * b, 4 * b, cut=b)
+
+
+def cogling():
+    orb(39, 0, 11, 0, 16, 15, 13)
+    box(18, 0, 11, 7, 3, 12, 2)
+    boots(20)
+    key(26, -21, 1.08)
+    joint("mask", pos=(0, 21, 1), rot=(-39, 0, 0))
+    box(21, 0, 0, 0, 19, 15, 15, cut=4)
+    box(0, 0, 0, 8, 17, 9, 2, cut=2)
+    for s in S:
+        box(28, s * 4, 0, 9, 3, 5, 1)
+    loft([20, 18, 14, 12, 14], 0, 4, 0, [(0, 24, 21), (3, 24, 21), (9, 20, 18), (11, 21, 19)])
+    diamond(18, 0, 8, 10, 6, 7, 2)
+    for s in S:
+        joint("arm" + str(s), pos=(9 * s, 14, 0))
+        orb(18, s * 2, 0, 0, 7, 7, 7)
+        bar(20, (0, 0, 0), (s * 4, -7, 3), 4)
+        orb(0, s * 4, -7, 3, 6, 6, 6)
+        box(18, s * 4, -7, 6, 8, 3, 2)
+        box(8, s * 4, -7, 12, 5, 2, 11)
+        spike(9, s * 4, -7, 19, 5, 5, 2, 90)
+
+
+def kettle():
+    orb(39, 0, 13, 0, 25, 21, 22)
+    loft([20, 21, 18, 20], 0, 6, 0, [(-1, 22, 20), (1, 26, 23), (3, 26, 23)])
+    for side in S:
+        bar(21, (side * 10, 13, -3), (side * 16, 19, -4), 4)
+        bar(18, (side * 16, 19, -4), (side * 9, 19, -4), 4)
+    joint("burner", pos=(0, 15, 10), rot=(-45, 0, 0))
+    box(39, 0, 0, 0, 23, 18, 9, cut=5)
+    box(10, 0, -6, 5, 14, 7, 3, cut=2)
+    for i in [-1, 0, 1]:
+        box(17, i * 4, -6, 7, 2, 5, 2)
+    for side in S:
+        box(28, side * 6, 3, 5, 4, 5, 3)
+        box(0, side * 6, 6, 6, 7, 2, 3, rz=side * 17)
+    loft([20, 21, 22, 18, 0], 0, 0, 4, [(0, 7, 7), (6, 4, 4), (10, 7, 7), (12, 8, 8)], 116)
+    boots(21, 6)
+    joint("lid", pos=(0, 21, -4), rot=(-18, 0, 0))
+    loft([20, 18, 40, 41], 0, 0, 0, [(0, 26, 23), (2, 26, 23), (5, 14, 13)])
+    orb(18, 0, 6, 0, 7, 7, 7)
+    joint("steam", pos=(0, 20, 0))
+    for i in range(4):
+        for j in range(3):
+            r = 13 + j * 7
+            orb(
+                9 if j < 2 else 8, r * sin(i * pi / 2), j * 2, r * cos(i * pi / 2), 6 + j * 3, 6 + j * 3, 6 + j * 3
+            )
+
+
+def owl():
+    slim = k == "tick"
+    color, edge, shade = (12, 22, 10) if slim else (40, 42, 39)
+    w = 39 if slim else 56
+    orb(shade, 0, 24, 0, w, 42, 38)
+    for s in S:
+        orb(21, s * 11, 6, 5, 17, 12, 21)
+        for i in [-1, 0, 1]:
+            spike(18, s * 11 + i * 4, 5, 15, 5, 8, 5, 90)
+        for i in range(3):
+            box(color, s * (12 + i * 3), 23 - i * 3, -15 + i * 3, 15, 31, 9, rz=s * 18, cut=5, side=shade)
+    loft([20, 18, 0, 8], 0, 22, 16, [(0, 35, 35), (6, 35, 35), (7, 30, 30)], 62, n=12)
+    joint("dial", pos=(0, 26, 23), rot=(-28, 0, 0))
+    for i in range(12):
+        a = i * pi / 6
+        box(10, 12 * sin(a), 12 * cos(a), 1, 2, 4 if i % 3 == 0 else 2, 2, rz=-30 * i)
+    bar(0, (0, 0, 2), (-6, 6, 2), 3)
+    bar(0, (0, 0, 2), (7, 4, 2), 3)
+    diamond(15, 0, 0, 4, 6, 6)
+    key(44, -29, 1.75)
+    joint("mask", pos=(0, 47, 1), rot=(-33, 0, 0))
+    width = 44 if slim else 55
+    orb(color, 0, 0, 0, width, 33, 39)
+    for s in S:
+        spike(shade, s * (width / 2 - 4), 13, 0, 14, 25 if slim else 16, 16, rz=-s * 23)
+        spike(18, s * (width / 2 - 3), 15, 4, 8, 20 if slim else 13, 9, rz=-s * 23)
+        orb(18, s * 11, -1, 16, 23, 24, 12)
+        orb(0, s * 11, -1, 20, 17, 18, 9)
+        box(edge, s * 12, 8, 23, 27, 6, 6, rz=s * (24 if slim else 12), cut=2)
+        for i in range(2):
+            spike(edge, s * (width / 2 - 2 + i * 2), -6 + i * 6, 11, 10, 15, 9, 180, 0, s * 32)
+    spike(18, 0, -6, 25, 11, 14, 10, 155)
+    diamond(18, 0, 10, 20, 10, 13, 6)
+    if slim:
+        loft([10, 14, 15, 12], 0, 14, 0, [(0, 10, 24), (11, 9, 20, 0, -4), (18, 6, 12, 0, -16)])
+    else:
+        loft([20, 18, 40, 18], 0, 12, 0, [(0, 43, 30), (4, 40, 29), (9, 17, 18)])
+        orb(18, 0, 22, 0, 10, 9, 10)
+    joint("lights", "mask")
+    for s in S:
+        box(28 if slim else 43, s * 11, -1, 25, 6 if slim else 9, 10, 2, cut=2)
+        box(9, s * 11 - 1, 2, 26, 3, 3, 1)
+    for s in S:
+        joint("arm" + str(s), pos=(s * (w / 2 + 2), 32, 1))
+        orb(18, 0, 0, 0, 17, 16, 19)
+        for i in range(3):
+            spike(color, s * (3 + i * 2), -9 - i * 2, -i * 5, 15, 26, 13, 180, 0, s * 15)
+        orb(shade, s * 3, -12, 9, 15, 14, 16)
+        if s < 0:
+            continue
+        joint("weapon", "arm1", (5, -12, 12), (-18, 0, -24))
+        box(21, 0, 5, 0, 5, 41, 5)
+        orb(18, 0, -14, 0, 9, 9, 9)
+        if slim:
+            box(18, 0, 10, 0, 21, 5, 6, cut=2)
+            prism(18, 0, 11, 0, [(-4, 0), (-4, 17), (-10, 17), (0, 46), (10, 17), (4, 17), (4, 0)], 6, side=20)
+            diamond(10, 0, 33, 4, 10, 20, 3)
+        else:
+            loft([20, 18, 21, 18, 23], 0, 21, 0, [(-14, 31, 31), (-9, 31, 31), (-4, 23, 23), (10, 19, 19)], 90)
+            box(10, 0, 21, 11, 14, 14, 3, cut=4)
+            diamond(42, 0, 21, 13, 9, 10, 3)
+
+
+def expansion_pose(n, state, t):
+    x, y, z = parts[n][1]
+    rx, ry, rz = parts[n][2]
+    sx = sy = sz = 1
+    s = -1 if n.endswith("-1") else 1
+    wave = sin(t * 2 * pi)
+    step = wave if state.endswith("move") else 0
+    bob = wave if state.endswith("idle") else 0
+    wind = (0.32 + 0.68 * sin(t * pi / 2)) if state == "windup" else 0
+    curl = (0.32 + 0.68 * sin(t * pi / 2)) if state == "windup2" else 0
+    fire = state == "attack"
+    rush = state == "attack2"
+    stun = state == "stun"
+    slam = min(1, t * 5) * max(0, min(1, (1 - t) * 2)) if fire else 0
+    lift = wind + max(0, 1 - t * 5) * fire
+    spin = k == "cogling" and fire or k == "tock" and rush
+    if n == "body":
+        y = abs(step) * 2
+        sy = 1 + 0.028 * bob - 0.08 * wind
+        rz = -5 * step
+        if k == "penguin":
+            rx = -16 * wind - 14 * stun
+            if fire:
+                rx = 88 + 3 * wave
+                y = 10
+                z = -14
+                sz = 0.84
+            if stun:
+                sy = 0.69
+                rz = 9 * wave
+        if k == "snowling":
+            rx = -18 * lift + 25 * slam
+        if k == "kettle":
+            sx = sz = 1 + 0.22 * wind
+            sy += 0.22 * wind - 0.16 * slam
+        if k == "yeti":
+            rx = -9 * lift + 10 * slam
+            sy = 1 + 0.12 * lift - 0.21 * slam - 0.34 * curl - 0.27 * stun + 0.018 * bob
+            sx = sz = 1 + 0.1 * curl
+        if k in ["tick", "tock", "cogling"]:
+            ry = 1080 * t if spin else -35 * wind
+            rx = 13 * stun + 14 * (curl + rush) * (k == "tick")
+            sy -= 0.29 * stun
+    if n == "mask":
+        rz += bob * 3 - step * 4
+        if k == "penguin" and fire:
+            rx = -105
+        if k == "penguin" and stun:
+            rz += 16 * wave
+        if k in ["tick", "tock", "cogling"]:
+            rx += 55 * stun
+        if k == "yeti":
+            rx += 34 * curl + 16 * stun
+    if n == "key":
+        rz = 0 if stun else 720 * t if wind or curl else 30 * wave
+    if n == "lights" and stun:
+        sx = sy = sz = 0.001
+    if n == "chef" and rush:
+        sx = sy = sz = 0.001
+    if n.startswith("boot"):
+        z += 21 * stun + 6 * step * s
+        y += 4 * max(0, step * s)
+        rx -= 25 * stun
+    if n == "hat":
+        rz += 58 * stun + 6 * step
+    if n == "ball":
+        sx = sy = sz = 1 if rush else 0.001
+        rx = 1440 * t
+    if n == "spray":
+        sx = sz = 0.8 + t if fire and 0.17 < t < 0.68 else 0.001
+        sy = 1 if sx > 0.01 else 0.001
+        y += 18 * sin((t - 0.17) * 2 * pi)
+    if n == "lid":
+        y += wind * (2 + 2 * sin(12 * pi * t)) + fire * (13 + 2 * wave)
+        rz = wind * 14 * sin(14 * pi * t) + fire * 15 * wave
+    if n == "steam":
+        sx = sz = 1 + 0.15 * sin(6 * pi * t) if fire else 0.001
+        sy = 1 if fire else 0.001
+    if n == "snow":
+        sx = sy = sz = lift if wind else 1 if fire and t < 0.21 else 0.001
+        y = 38 + 5 * wind - 10 * slam
+        z = 6 + 25 * slam
+    if n.startswith("arm"):
+        z -= step * 4 * s
+        if k == "penguin":
+            rz = s * (66 * wind + 83 * fire + 9 * step - 16 * stun)
+            x += s * 4 * fire
+        if k == "snowling":
+            y += 15 * lift + 6 * slam
+            x -= s * 2 * lift
+            rz = s * 64 * lift
+            rx = 79 * slam
+            z += 5 * lift + 12 * slam
+        if k == "yeti":
+            rz = s * (157 * lift - 66 * curl - 20 * stun)
+            rx = -32 * slam
+            y += 15 * lift - 10 * slam
+            x += s * (12 * lift - 8 * curl)
+            z += 20 * (slam + curl)
+        if k == "cogling":
+            rx = 64 * wind - 35 * spin
+            rz = s * (52 * spin + 22 * wind)
+            ry = s * 78 * spin
+        if k in ["tick", "tock"]:
+            rz = s * (65 * spin + 48 * curl * (k == "tock"))
+            rx = -22 * stun
+            if s > 0:
+                y += 16 * slam - 8 * lift if k == "tick" else 27 * lift + 3 * slam
+                x += 8 * (slam + lift) + 8 * spin
+                z += 13 * slam
+    if n == "weapon":
+        if k == "tick":
+            rx += 88 * (curl + rush) + 38 * lift - 18 * slam
+            rz += 24 * (curl + rush) + 11 * slam
+        else:
+            rx += 114 * slam - 31 * lift
+            rz -= 118 * spin + 78 * curl
+        rx += 47 * stun
+    if n == "dizzy":
+        sx = sy = sz = 1 if stun and k not in ["tick", "tock"] else 0.001
+        ry = t * 360
+        y *= 0.8
+        if k == "penguin":
+            y = 30
+            z = 5
+            sx *= 1.4
+            sy *= 1.4
+            sz *= 1.4
+        if k == "yeti":
+            sx *= 2.6
+            sy *= 2.6
+            sz *= 2.6
+            y = 84
+            z = 6
+    # The free wing cranks a stopped twin's key while its own clock races.
+    if k in ["tick", "tock"] and state == "skill":
+        if n == "arm-1":
+            rx = -64
+            z += 19
+            x += 10 + 6 * cos(6 * pi * t)
+            y += 6 * sin(6 * pi * t)
+        if n == "dial":
+            rz = -1080 * t
+        if n == "key":
+            rz = 1080 * t
+        if n == "body":
+            rx = 7 + 3 * sin(6 * pi * t)
+    return x, y, z, rx, ry, rz, sx, sy, sz
+
+
 def setup():
-    if k in heroes + people:
+    if k in expansion:
+        {
+            "penguin": penguin,
+            "snowling": snowling,
+            "cogling": cogling,
+            "kettle": kettle,
+            "yeti": yeti,
+            "tick": owl,
+            "tock": owl,
+        }[k]()
+    elif k in heroes + people:
         humanoid()
     else:
         monster()
@@ -1065,6 +1486,12 @@ def pose(n, state, t, time):
         if k == "morel":
             ry = t * 120
             sy = 1 if show else 0.001
+    if (
+        k in expansion
+        and not n.startswith("foot")
+        and (n != "body" or state not in ["dead", "dodge", "thrown", "held"])
+    ):
+        x, y, z, rx, ry, rz, sx, sy, sz = expansion_pose(n, state, t)
     q = (R(0, ry) @ R(rx, 0, rz) if n == "right" else R(rx, ry, rz)).to_quaternion()
     return [[x / 24, y / 24, z / 24], [q.x, q.y, q.z, q.w], [sx, sy, sz]]
 
@@ -1183,6 +1610,10 @@ def export():
         attack2=0.5,
     )
     clips.update(dict(attack0=0.35, attack1=0.35, secondary=0.5) if k in heroes else dict(attack=0.37))
+    if k in expansion:
+        clips.update(attack=1.4, attack2=3.0)
+    if k in ["tick", "tock"]:
+        clips["skill"] = 3.0
     tracks = {}
     for label, duration in clips.items():
         count = max(10, math.ceil(22 * duration))
@@ -1229,7 +1660,7 @@ def export():
                 top = max(top, (tr @ (Vector(vert) / 24)).y)
     factor = heights[k] / top
     print(k, "idle height", round(top, 2), "scale", round(factor, 2))
-    if k in heroes or k in bosses or top > heights[k] + 0.1:
+    if k in expansion or k in heroes or k in bosses or top > heights[k] + 0.1:
         g["scenes"][0]["nodes"] = [len(g["nodes"])]
         g["nodes"].append(dict(name="Rig", scale=[1, factor, 1], children=[0]))
     data.extend(bytes(-len(data) % 4))
@@ -1273,6 +1704,7 @@ heights = dict(
         ],
     )
 )
+heights.update(expansion)
 for name in (
     sys.argv[sys.argv.index("--") + 1 :]
     if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1

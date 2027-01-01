@@ -62,7 +62,7 @@ static func grab_target(w: World, h: Hero) -> Dictionary:
 		if o.dead or o.held_by or o.air or absf(o.pos.x - h.pos.x) > 3.0 or absf(o.pos.y - h.pos.y) > 3.0: continue
 		match o.kind:
 			&"skull": consider.call(o, "Rescue!", &"lift", -2.0, 1.2)
-			&"pot", &"chicken": consider.call(o, "Lift", &"lift", 0.0)
+			&"pot", &"chicken": if o.data != &"home": consider.call(o, "Lift", &"lift", 0.0)
 			&"bomb": consider.call(o, "Lift", &"lift", -0.5)
 			&"plant": if not o.on: consider.call(o, "Bomb", &"lift", -0.4)
 			&"chest": if not o.on: consider.call(o, "Open", &"use", -1.0)
@@ -75,7 +75,7 @@ static func grab_target(w: World, h: Hero) -> Dictionary:
 	for e in w.foes: if (e.state == &"stun" or e.state == &"frozen") and GameData.GRABBABLE.has(e.kind) and not e.held_by and not e.air: consider.call(e, "Grab", &"lift", -0.6, 0.9)
 	# Friends come strictly last, so nobody is kidnapped by someone reaching for a pot. Only things right behind you give way.
 	if best.has("ent") and absf(angle_difference(h.face, (best.ent.pos - h.pos).angle())) < 2.0: return best
-	for q in w.heroes: if q != h and not q.held_by and q.lift_cd <= 0.0 and not q.carry and (q.state == &"normal" or q.state == &"attack"): consider.call(q, "Lift friend", &"lift", 0.45, 0.75)
+	for q in w.heroes: if q != h and not q.held_by and q.lift_cd <= 0.0 and not q.carry and (q.state == &"normal" or q.state == &"attack" or q.state == &"iced"): consider.call(q, "Lift friend", &"lift", 0.45, 0.75)
 	return best
 
 static func _lift(w: World, h: Hero, ent: Ent) -> void:
@@ -101,21 +101,24 @@ static func throw_angle(w: World, h: Hero) -> float:
 	if c is Thing and c.kind == &"skull": marks.append_array(w.room.things.filter(func(o: Thing) -> bool: return o.kind == &"altar"))
 	else:
 		marks.append_array(w.foes.filter(func(e: Foe) -> bool: return e != c and e.active()))
-		marks.append_array(w.room.things.filter(func(o: Thing) -> bool: return (o.kind == &"gong" and not o.on) or (c is Hero and island_mark(w, o))))
+		marks.append_array(w.room.things.filter(func(o: Thing) -> bool: return (o.kind == &"gong" and not o.on) or (_lands(c) and island_mark(w, o))))
 	for m: Ent in marks:
 		var d := absf(angle_difference(h.face, (m.pos - h.pos).angle()))
 		if d < best and h.pos.distance_to(m.pos) < 8.0: best = d; a = (m.pos - h.pos).angle()
 	return a
 
-## The thing worth landing a friend on in the two island puzzles.
+## The thing worth landing a friend, or a chicken, on in the island puzzles.
 static func island_mark(w: World, o: Thing) -> bool:
 	if w.room.cleared: return false
+	if o.kind == &"nest": return true
 	return (o.kind == &"chest" and not o.on and w.room.tpl == &"island") or (o.kind == &"plate" and w.room.tpl == &"plates" and absf(o.pos.x - 11.0) < 1.0 and absf(o.pos.y - 6.5) < 1.0)
+
+static func _lands(c: Ent) -> bool: return c is Hero or (c is Thing and c.kind == &"chicken")
 
 ## A friend thrown at an island lands on it, rather than sailing over the far side.
 static func throw_velocity(w: World, h: Hero) -> Vector2:
 	var a := throw_angle(w, h); var v := throw_speed(h)
-	if h.carry is Hero:
+	if _lands(h.carry):
 		for o in w.room.things:
 			if island_mark(w, o) and absf(angle_difference(a, (o.pos - h.pos).angle())) < 0.02: v = clampf(h.pos.distance_to(o.pos) / 0.647, v * 0.45, v * 1.1)
 	return Vector2.from_angle(a) * v
@@ -209,11 +212,17 @@ static func step(w: World, h: Hero, raw: HeroInput, dt: float) -> void:
 	if h.state == &"fall":
 		if h.t < h.dur: return
 		var friendly := h.thrower != null
-		h.thrower = null; h.safe = w.dry(h.safe); h.pos = h.safe; h.state = &"normal"; h.iframes = 1.2; h.z = 0.0
+		h.thrower = null; h.ice = 0.0; h.glide = Vector2.ZERO; h.safe = w.ashore(h.safe); h.pos = h.safe; h.state = &"normal"; h.iframes = 1.2; h.z = 0.0
 		# Being thrown in is a joke; walking in stings, but never kills.
 		if not friendly and w.scene == &"dungeon" and h.hp > 1: h.hp -= 1; w.emit(&"ouch", h.pos, {slot = h.slot, n = 1})
 		return
 	if h.state == &"held": _held(w, h, i); return
+	if h.state == &"iced":
+		# Mash to break out alone; the block slides if it is pushed.
+		h.ice -= dt + (0.22 if tap else 0.0); h.prompt = "Mash!"
+		if h.ice <= 0.0: Combat.thaw(w, h, null); return
+		if h.kick.length() > 0.1: w.move(h, h.kick * dt, true); h.kick *= exp(-2.0 * dt)
+		return
 
 	if h.kick.length() > 0.1: w.move(h, h.kick * dt); h.kick *= exp(-9.0 * dt)
 	if i.move and h.state == &"normal": h.face = i.move.angle()
@@ -239,8 +248,15 @@ static func step(w: World, h: Hero, raw: HeroInput, dt: float) -> void:
 		&"hurt":
 			mul = 0.3
 			if h.t >= h.dur: h.state = &"normal"
+	var want: Vector2 = i.move * spec.speed * mul
+	if h.z <= 0.01 and w.tile(h.pos) == World.ICE and mul > 0.0:
+		# Ice: slow to start, slow to stop, slightly faster once going.
+		h.glide = h.glide.lerp(want * 1.15, minf(1.0, dt * (3.4 if i.move else 1.5)))
+		if h.glide.length() > 0.05: w.move(h, h.glide * dt, true)
+	else: h.glide = Vector2.from_angle(h.face) * 7.0 if h.state == &"dodge" else want
 	if mul > 0.0 and i.move:
-		w.move(h, i.move * spec.speed * mul * dt, true); w.corner_slide(h, i.move, spec.speed * 0.6 * dt)
+		if w.tile(h.pos) != World.ICE: w.move(h, want * dt, true)
+		w.corner_slide(h, i.move, spec.speed * 0.6 * dt)
 	if h.z <= 0.01: w.push_out(h)
 	if h.carry:
 		var c := h.carry
@@ -253,7 +269,7 @@ static func step(w: World, h: Hero, raw: HeroInput, dt: float) -> void:
 		if w.pit(tl):
 			Combat.let_go(w, h); h.state = &"fall"; h.t = 0.0; h.dur = 0.55; h.thrower = null; h.stats.pits += 1; w.emit(&"fall", h.pos, {slot = h.slot}); return
 		# Only remember ground with some margin, so nobody respawns on a ledge and slips straight back in.
-		if tl == World.FLOOR and w.tile(h.pos + Vector2(0.6, 0)) == World.FLOOR and w.tile(h.pos - Vector2(0.6, 0)) == World.FLOOR and w.tile(h.pos + Vector2(0, 0.6)) == World.FLOOR and w.tile(h.pos - Vector2(0, 0.6)) == World.FLOOR: h.safe = h.pos
+		if [Vector2.ZERO, Vector2(0.6, 0), Vector2(-0.6, 0), Vector2(0, 0.6), Vector2(0, -0.6)].all(func(o: Vector2) -> bool: return World.ground(w.tile(h.pos + o))): h.safe = h.pos
 
 	var free := h.state == &"normal" or (h.state == &"attack" and h.t > h.dur * 0.72)
 	# Dodge cancels attacks: the escape button always works while there is breath.
@@ -292,6 +308,13 @@ static func step(w: World, h: Hero, raw: HeroInput, dt: float) -> void:
 static func _held(w: World, h: Hero, i: HeroInput) -> void:
 	var by := h.held_by
 	h.pos = by.pos; h.z = 1.15
+	if h.ice > 0.0:
+		h.ice -= World.TICK; h.prompt = "Friend-sicle!"
+		# Even a block of ice may hop off. It is still frozen when it lands.
+		if h.buf == &"dodge": h.buf = &""; Combat.launch(w, h, i.move * 6.0, 4.0, null); h.lift_cd = 2.0; w.emit(&"hop", h.pos, {slot = h.slot}); return
+		if h.buf: h.buf = &""; h.ice -= 0.22
+		if h.ice <= 0.0: Combat.thaw(w, h, null)
+		return
 	if i.move: h.face = i.move.angle()
 	h.prompt = "Attack!  Dodge = hop off"
 	if h.buf == &"dodge":

@@ -4,7 +4,7 @@ extends Node3D
 const Builder = preload("res://props/builder.gd")
 static var _next_id := 0
 const SPIN := ["gem", "heart", "key"]
-const SHOTS := ["arrow", "bolt", "bone", "wave", "spore"]
+const SHOTS := ["arrow", "bolt", "bone", "wave", "spore", "snowball", "gear"]
 var height: float
 var _kind: String
 var _parts := {}

@@ -45,7 +45,10 @@ func _check():
 				for m in actor._meshes:
 					assert(m.global_transform.is_finite())
 			count += 1
+		if kind in ["tick", "tock"]:
+			actor.pose("rewind", 0.5, 0, 0, false, 1. / 15)
+			assert(actor._player.current_animation == "skill")
 		actor.free()
-	assert(count == 302 and ids.size() == 20)
-	print("All 302 clips, tint materials, palette textures, silhouette exclusions and outline IDs passed")
+	assert(count == 400 and ids.size() == 20)
+	print("All 400 clips, tint materials, palette textures, silhouette exclusions and outline IDs passed")
 	quit()

@@ -3,7 +3,9 @@ class_name RoomView extends Node3D
 const THEMES := [
 	{floor = [Color("a3ad86"), Color("97a27d"), Color("adb58f")], wall = Color("76856a"), cap = Color("79b352"), pit = Color("1b3440"), glow = 0.12, decor = ["fern", "mushroom", "bones", "bush"], wilds = [["pine", 0.95], ["pine", 0.8], ["tree", 0.8], ["bush", 1.0]], light = Color("fff0cf"), lamp = Color("ffb45e"), bg = Color("16211f")},
 	{floor = [Color("a78fc0"), Color("9b83b4"), Color("b19aca")], wall = Color("7a5f9a"), cap = Color("a8588f"), pit = Color("2a1440"), glow = 0.1, decor = ["mushroom", "glowcap", "glowcap", "crystal"], wilds = [["mushroom", 2.6], ["glowcap", 2.2], ["glowcap", 1.4], ["mushroom", 1.6]], light = Color("ffe4f4"), lamp = Color("ff9de0"), bg = Color("1d1229")},
+	{floor = [], wall = Color("4d65b4"), cap = Color("c7dcd0"), pit = Color("323353"), glow = 0.1, decor = ["icespike", "snowdrift", "snowdrift", "fishbarrel", "ham"], wilds = [["snowpine", 1.0], ["snowpine", 0.85], ["icespike", 2.4], ["ham", 1.1], ["snowpine", 1.1]], light = Color("f2f6ff"), lamp = Color("9fdcff"), bg = Color("1b2036")},
 	{floor = [Color("b08a78"), Color("a37e6e"), Color("bb9582")], wall = Color("7a5250"), cap = Color("a3523a"), pit = Color("ff6a1f"), glow = 1.1, decor = ["stalagmite", "bones", "crystal"], wilds = [["stalagmite", 2.4], ["stalagmite", 1.7], ["bones", 1.5], ["crystal", 1.5]], light = Color("ffe0c2"), lamp = Color("ff7a3a"), bg = Color("22100f")},
+	{floor = [], wall = Color("9e4539"), cap = Color("966c6c"), pit = Color("45293f"), glow = 0.1, decor = ["gearstack", "cog", "cog", "gearstack"], wilds = [["pipes", 1.1], ["boiler", 1.1], ["clock", 0.9], ["pipes", 1.0], ["gearstack", 1.5]], light = Color("fff0d8"), lamp = Color("ffb04a"), bg = Color("1c1a1c")},
 	{floor = [Color("7cb35e"), Color("73aa58"), Color("85bb64")], wall = Color("4f8a45"), cap = Color("68a851"), pit = Color("3fa8d8"), glow = 0.25, decor = [], light = Color("fff6dd"), lamp = Color("ffd88a"), bg = Color("2c5a3c")},
 ]
 var room: Room
@@ -29,7 +31,7 @@ static func box_multi(list: Array, size: Vector3, glow := 0.0) -> MultiMeshInsta
 
 func build(world: World) -> void:
 	w = world; room = w.room
-	theme = THEMES[3 if room.type == &"town" else w.floor_n]
+	theme = THEMES[Painter.TOWN if room.type == &"town" else w.floor_n]
 	for d in room.doors: for t: Vector2i in World.DOOR_TILES[d.dir]: _doorway[t] = true
 	_paint(); _grid()
 	var rng := RandomNumberGenerator.new(); rng.seed = room.id * 77 + w.floor_n * 13 + 5
@@ -66,7 +68,7 @@ static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, d: Vector3, n: Vector
 	for v: Array in [[a, u.position], [b, u.position + Vector2(u.size.x, 0)], [b + d - a, u.end], [a, u.position], [b + d - a, u.end], [d, u.position + Vector2(0, u.size.y)]]: st.set_uv(v[1]); st.add_vertex(v[0])
 
 func _paint() -> void:
-	var p := Painter.begin(room, 3 if room.type == &"town" else w.floor_n, w.floor_n); p.finish()
+	var p := Painter.begin(room, Painter.TOWN if room.type == &"town" else w.floor_n, w.floor_n); p.finish()
 	_mats = [paint_material(p.ground)]
 	if not p.town: _mats.append(paint_material(p.top)); _mats.append(paint_material(p.face))
 	if p.look.has("liquid"):

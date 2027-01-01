@@ -14,7 +14,9 @@ rows = [
     "knight ranger mage reaper ghost skull",
     "slime skeleton archer bat spitter boar bombug",
     "builder smith healer monk tailor",
+    "penguin snowling cogling kettle",
     "slimeking morel titan",
+    "yeti tick tock",
 ]
 for row, names in enumerate(rows):
     kinds = names.split()
@@ -36,7 +38,11 @@ for row, names in enumerate(rows):
                     for node in mat.node_tree.nodes:
                         if node.type == "TEX_IMAGE":
                             node.interpolation = "Closest"
-        holder.location = ((col - (len(kinds) - 1) / 2) * (5 if row == 3 else 2.65), [4, 1, -2, -7][row], 0)
+        holder.location = (
+            (col - (len(kinds) - 1) / 2) * (5 if row >= 4 else 2.65),
+            [8, 5, 2, -1, -6, -12][row],
+            0,
+        )
 bpy.ops.object.select_all(action="DESELECT")
 scene.frame_set(1)
 for area in bpy.context.screen.areas:
@@ -47,7 +53,7 @@ for area in bpy.context.screen.areas:
         space.overlay.show_overlays = False
         region = space.region_3d
         region.view_perspective = "ORTHO"
-        region.view_distance = 16
+        region.view_distance = 23
         from mathutils import Euler
 
         region.view_rotation = Euler((radians(35), 0, 0)).to_quaternion()

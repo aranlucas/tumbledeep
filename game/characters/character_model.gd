@@ -68,7 +68,7 @@ static func create(kind: String, tint := Color.WHITE) -> CharacterModel:
 	return model
 
 func pose(state: String, t: float, speed: float, combo: int, carrying: bool, dt: float) -> void:
-	var clip := state
+	var clip := "skill" if state == "rewind" else state
 	if carrying and state in ["idle", "move"]:
 		clip = "carry_" + state
 	elif _hero and state == "attack":

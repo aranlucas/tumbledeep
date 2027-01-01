@@ -211,11 +211,12 @@ func _tags() -> void:
 
 func _over_heads() -> void:
 	_taken.clear(); _tags()
+	for e in w.foes: if e.state == &"rewind": _text("HEAVY HIT TO STOP!", screen(e.pos, 3.6), 8, GOLD if fmod(e.t, 0.5) < 0.35 else PAPER, 0.5, true)
 	# A pair shares one stack: the carrier's line above, the rider's line below, each in their own colour.
 	for h in w.heroes:
 		if not (h.carry is Hero) or w.scene == &"victory": continue
 		var rider := h.carry as Hero; var top := screen(h.pos, h.z + 3.4)
-		if not rider.bot: _prompt(rider.slot, top, [[&"attack", "Fight"], [&"dodge", "Hop off"]])
+		if not rider.bot: _prompt(rider.slot, top, [[&"attack", "Mash!" if rider.ice > 0.0 else "Fight"], [&"dodge", "Hop off"]])
 		if not h.bot: _prompt(h.slot, top + Vector2(0, -19 if not rider.bot else 0), [[&"grab", "Throw P%d!" % (rider.slot + 1)]])
 	for h in w.heroes:
 		if h.state == &"fall" or h.state == &"held" or h.carry is Hero or h.gulp > 0.0: continue
@@ -272,6 +273,17 @@ func _map() -> void:
 		elif r.type == &"puzzle" and (not r.cleared or r.owes_key()): _bits(["##.", "..#", ".#.", "...", ".#."], m - Vector2(1, 2), INK if here else GOLD)
 
 func _boss() -> void:
+	var pair := w.foes.filter(func(e: Foe) -> bool: return e.boss and e.state != &"dead")
+	if pair.size() == 2:
+		# Twins share the bar, half each, in their own colours. A stopped one shows how close it is to coming back.
+		pair.sort_custom(func(a: Foe, b: Foe) -> bool: return a.kind < b.kind)
+		for i in 2:
+			var e: Foe = pair[i]; var x := 152 + i * 170; var o: Foe = pair[1 - i]; var v := e.hp / e.max_hp
+			_panel(Rect2(x, 345, 166, 12), Color("8ff8e2") if e.down else Color("b33831")); draw_rect(Rect2(x + 3, 348, 160, 6), DUSK)
+			if e.down: draw_rect(Rect2(x + 3, 348, roundi(160 * (o.t / o.dur if o.state == &"rewind" else 0.0)), 6), GOLD)
+			else: draw_rect(Rect2(x + 3, 348, roundi(160 * v), 6), Color("ea4f36") if i == 0 else Color("0eaf9b")); draw_rect(Rect2(x + 3, 348, roundi(160 * v), 1), PAPER)
+			_text(String(e.kind).to_upper() + (": STOPPED" if e.down else ""), Vector2(x, 343), 8, Color("8ff8e2") if e.down else PAPER, 0.0, true)
+		return
 	for e in w.foes:
 		if not e.boss or e.state == &"dead": continue
 		var u := e.hp / e.max_hp; _shown[&"boss"] = lerpf(_shown.get(&"boss", 1.0), u, 0.06)

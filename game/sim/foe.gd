@@ -21,6 +21,8 @@ var think := 0.0
 var wander := 0.0
 var n := 0
 var raged := false
+## A clockwork twin that has stopped and waits to be rewound.
+var down := false
 var goal := Vector2.ZERO
 var last_hit: Hero = null
 
@@ -28,7 +30,7 @@ func enter(s: StringName, d := 0.0) -> void:
 	state = s; t = 0.0; dur = d; did_hit = false
 
 func active() -> bool:
-	return state != &"dead" and state != &"spawn"
+	return state != &"dead" and state != &"spawn" and not down
 
 func busy() -> bool:
-	return state == &"windup" or state == &"attack" or state == &"windup2" or state == &"attack2"
+	return state == &"windup" or state == &"attack" or state == &"windup2" or state == &"attack2" or state == &"rewind"

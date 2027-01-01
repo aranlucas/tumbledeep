@@ -11,6 +11,8 @@ var _friend_cd := 0.0
 var _wait := 0.0
 var _last := Vector2.ZERO
 var _stuck := 0.0
+var _loose := 0.0
+var _way := 0.0
 var _w: World
 var _h: Hero
 
@@ -52,12 +54,14 @@ func think(w: World, dt: float) -> HeroInput:
 	if out.move.length() > 0.5 and not _h.carry and _h.state == &"normal":
 		for o in w.room.things:
 			if o.kind == &"pot" and not o.air and not o.held_by and o.pos.distance_to(_h.pos) < 0.95 and absf(angle_difference(out.move.angle(), (o.pos - _h.pos).angle())) < 0.5: _tap(&"attack"); break
-	if _stuck > 0.6: out.move = Vector2.from_angle(w.rng.randi() % 8 * PI / 4); if _stuck > 0.9: _stuck = 0.0; _tap(&"attack")
+	if _stuck > 0.6: _stuck = 0.0; _loose = 0.45; _way += 2.4; if not _h.carry: _tap(&"attack")
+	# Walk one way for a moment, long enough to get round whatever it was.
+	if _loose > 0.0: _loose -= dt; out.move = Vector2.from_angle(_way)
 	return out
 
 func _decide(_dt: float) -> void:
 	var w := _w; var p := _h
-	var foes := w.foes.filter(func(e: Foe) -> bool: return e.active() and not e.held_by)
+	var foes := w.foes.filter(func(e: Foe) -> bool: return e.active() and not e.held_by and not e.down)
 	foes.sort_custom(func(a: Foe, b: Foe) -> bool: return a.pos.distance_squared_to(p.pos) < b.pos.distance_squared_to(p.pos))
 	var by := {}
 	for o in w.room.things:
@@ -69,6 +73,8 @@ func _decide(_dt: float) -> void:
 		var at: Ent = pot if pot and not foes.is_empty() else foes[0] if not foes.is_empty() else null
 		if at: out.move = (at.pos - p.pos).normalized(); if at.pos.distance_to(p.pos) < 1.2 and p.ghost_cd <= 0.0: _tap(&"attack")
 		return
+	if p.state == &"iced": if fmod(_mash, 0.2) < 0.1: _tap(&"attack")
+	if p.state == &"iced": return
 	if p.state == &"held":
 		if not foes.is_empty(): _face(foes[0].pos); if foes[0].pos.distance_to(p.pos) < 6.0: _tap(&"attack")
 		return
@@ -117,6 +123,13 @@ func _dodge_danger(foes: Array) -> bool:
 			return true
 		if e.kind == &"morel" and e.state == &"attack2" and d < 4.0 and _roll(key): _away(Vector2.from_angle(e.aim + 1.5)); if d < 3.0: _tap(&"dodge")
 		if e.kind == &"morel" and e.state == &"attack2" and d < 4.0 and _roll(key): return true
+		if ((e.kind == &"yeti" or e.kind == &"tick") and e.state == &"attack2" or e.kind == &"penguin" and e.state == &"attack") and d < e.r + 2.2 and absf(angle_difference(e.aim, (p.pos - e.pos).angle())) < 0.8 and _roll(key): _away(Vector2.from_angle(e.aim + (1.5 if angle_difference(e.aim, (p.pos - e.pos).angle()) > 0.0 else -1.5))); if d < e.r + 1.3 and not p.carry: _tap(&"dodge")
+		if ((e.kind == &"yeti" or e.kind == &"tick") and e.state == &"attack2" or e.kind == &"penguin" and e.state == &"attack") and d < e.r + 2.2 and absf(angle_difference(e.aim, (p.pos - e.pos).angle())) < 0.8 and _roll(key): return true
+		if (e.kind == &"cogling" and e.state == &"attack" or e.kind == &"tock" and e.state == &"attack2") and d < e.r + 1.7 and _roll(key): _away(p.pos - e.pos); return true
+		if e.kind == &"kettle" and (e.state == &"windup" and e.t > 0.3 or e.state == &"attack") and d < 3.6 and _roll(key):
+			var o := (p.pos - e.pos).rotated(-e.aim)
+			if minf(absf(o.x), absf(o.y)) < 0.75: _away((Vector2(signf(o.x + 0.01) * 0.2, signf(o.y + 0.01)) if absf(o.x) > absf(o.y) else Vector2(signf(o.x + 0.01), signf(o.y + 0.01) * 0.2)).rotated(e.aim))
+			if minf(absf(o.x), absf(o.y)) < 0.75: return true
 		if e.kind == &"titan" and e.state == &"attack2":
 			var rel := angle_difference(e.aim, (p.pos - e.pos - Vector2(0, 0.6)).angle()) * e.n
 			if rel > 0.0 and rel < 0.6 and _roll(key): out.move = Vector2.from_angle((p.pos - e.pos).angle() - e.n * PI / 2); if rel < 0.35: _tap(&"dodge")
@@ -138,6 +151,13 @@ func _carrying(foes: Array, by: Dictionary, titan: Foe, hungry: bool) -> void:
 	if c is Hero and (w.room.tpl == &"island" or w.room.tpl == &"plates") and not w.room.cleared and chest:
 		if absf(angle_difference(p.face, (chest.pos - p.pos).angle())) < 0.15: _tap(&"grab")
 		else: _face(chest.pos)
+		return
+	if c is Thing and c.kind == &"chicken":
+		var nest := _nearest(by.get(&"nest", []))
+		if not nest: _tap(&"grab"); return
+		if nest.pos.distance_to(p.pos) > 6.2: _go(Vector2(nest.pos.x, 10.5 if p.pos.y > 6.5 else 2.5))
+		elif absf(angle_difference(p.face, (nest.pos - p.pos).angle())) < 0.15: _tap(&"grab")
+		else: _face(nest.pos)
 		return
 	var mark: Ent = null
 	if w.room.tpl == &"gongs" and not w.room.cleared: mark = _nearest(by.get(&"gong", []).filter(func(o: Thing) -> bool: return not o.on))
@@ -170,6 +190,13 @@ func _fight(foes: Array, by: Dictionary) -> void:
 		if _friend_cd <= 0.0 and foes.size() > 1 and e.pos.distance_to(p.pos) > 2.0:
 			for q in w.heroes:
 				if q != p and q.state == &"normal" and not q.held_by and q.lift_cd <= 0.0 and q.pos.distance_to(p.pos) < 1.3: _face(q.pos); _tap(&"grab"); _friend_cd = 9.0; return
+	for q in w.heroes:
+		if q.ice > 0.5 and not q.held_by and q != p and q.pos.distance_to(p.pos) < 3.0 and w.line_clear(p.pos, q.pos):
+			if q.pos.distance_to(p.pos) > 1.1: _go(q.pos)
+			else: _face(q.pos); _tap(&"grab" if teamwork and foes.size() > 1 else &"attack")
+			return
+	# The one holding the key comes first.
+	for f: Foe in foes: if f.state == &"rewind": e = f; d = e.pos.distance_to(p.pos) - e.r
 	var ranged := p.kind == &"ranger" or p.kind == &"mage"
 	var reach: float = {&"ranger": 8.0, &"mage": 6.0, &"reaper": 1.9, &"knight": 1.25}[p.kind]
 	var clear := w.line_clear(p.pos, e.pos, false)
@@ -209,6 +236,13 @@ func _calm(by: Dictionary) -> void:
 		return
 	if chest: _go(chest.pos); if chest.pos.distance_to(p.pos) < 1.4: _tap(&"grab")
 	if chest: return
+	if w.room.tpl == &"coop" and not w.room.cleared:
+		var birds: Array = by.get(&"chicken", []).filter(func(o: Thing) -> bool: return o.data != &"home")
+		birds.sort_custom(func(a: Thing, b: Thing) -> bool: return a.pos.distance_to(p.pos) < b.pos.distance_to(p.pos))
+		if birds.is_empty(): return
+		var t: Thing = birds[p.slot % birds.size()] if w.heroes.size() > 1 else birds[0]
+		_go(t.pos); if t.pos.distance_to(p.pos) < 1.2: _tap(&"grab")
+		return
 	if w.room.type == &"puzzle" and not w.room.cleared: _latches(by); return
 	var ped: Array = by.get(&"pedestal", []).filter(func(o: Thing) -> bool: return not o.on)
 	if not ped.is_empty() and p.stats.get("relic_floor", -1) != w.floor_n:
@@ -230,7 +264,10 @@ func _latches(by: Dictionary) -> void:
 			else: corners.append(o)
 		var mates := w.living()
 		if mid and mates.size() > 1:
-			var there := mates.filter(func(q: Hero) -> bool: return w.line_clear(q.pos, mid.pos))
+			var there := mates.filter(func(q: Hero) -> bool: return absf(q.pos.x - 11.0) < 2.5 and absf(q.pos.y - 6.5) < 1.2)
+			if there.size() > 1 and there.has(p) and p != there[0]:
+				# One is plenty out here: hop back.
+				out.move = Vector2(signf(p.pos.x - 11.0) if absf(p.pos.x - 11.0) > 0.1 else 1.0, 0); _tap(&"dodge"); return
 			if there.has(p): _go(mid.pos); if p.pos.distance_to(mid.pos) < 0.3: out.move = Vector2.ZERO
 			if there.has(p): return
 			if there.is_empty() and mates.find(p) < 2: _island(mid); return

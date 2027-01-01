@@ -15,3 +15,5 @@ Coordinates in the script use 24 units per tile with Y up and positive Z toward 
 The gallery writes 3× nearest-neighbour captures to `.playtest/godot-props/`. Omit `--capture` to cycle through animated pages. Village rows show levels 0 through 3. The doors page pairs each gate with its matching frame at the same origin and shows the two frames separately. Only the gate should sink when opening.
 
 Additional placement kinds are `pine`, `blossom`, `barrel`, `crate`, `banner`, `lantern` and `glowcap`. The broadleaf variant remains `tree`. Use `gate` or `gate_boss` with `doorframe`, and append `_side` to both kinds for the longer Z-facing passage.
+
+The Frozen Larder and Clockwork Deep sheets (`larder.png` and `clockwork.png`) show each prop at 1× and 2× model scale. The `finds.png` sheet shows the six new relics and two projectiles at gameplay scale. Capture mode prints the unscaled `PropModel.height` values, including the fixed gameplay heights for relics and projectiles.

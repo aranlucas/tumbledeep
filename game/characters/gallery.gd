@@ -3,7 +3,9 @@ const GROUPS = {
 	"heroes": ["knight", "ranger", "mage", "reaper"],
 	"foes": ["slime", "skeleton", "archer", "bat", "spitter", "boar", "bombug"],
 	"village": ["builder", "smith", "healer", "monk", "tailor", "ghost", "skull"],
-	"bosses": ["slimeking", "morel", "titan"]
+	"bosses": ["slimeking", "morel", "titan"],
+	"new_foes": ["penguin", "snowling", "cogling", "kettle"],
+	"new_bosses": ["yeti", "tick", "tock"]
 }
 const POSES = ["idle", "move", "windup", "attack", "windup2", "attack2", "skill", "stun"]
 var actors = []
@@ -60,9 +62,11 @@ func _ready():
 	capture = "--capture" in OS.get_cmdline_user_args()
 	stress = "--stress" in OS.get_cmdline_user_args()
 	for group in GROUPS:
-		for offset in [0, 4, 8, 12] if group == "bosses" else [0, 1]:
+		if "--new" in OS.get_cmdline_user_args() and not group.begins_with("new_"):
+			continue
+		for offset in [0, 4, 8, 12] if group.ends_with("bosses") else [0, 1]:
 			pages.append([group, false, offset])
-		for offset in [0, 4] if group == "bosses" else [0]:
+		for offset in [0, 4] if group.ends_with("bosses") else [0]:
 			pages.append([group, true, offset])
 	if stress:
 		var roster = GROUPS.heroes + GROUPS.foes + GROUPS.foes
@@ -74,7 +78,7 @@ func _ready():
 	elif capture:
 		shots()
 	else:
-		populate("heroes", false, 0)
+		populate.callv(pages[0])
 
 
 func populate(group, poses, offset):
@@ -82,7 +86,7 @@ func populate(group, poses, offset):
 		a[0].queue_free()
 	actors.clear()
 	var rows = GROUPS[group]
-	var cols = 4 if group == "bosses" else 8
+	var cols = 4 if group.ends_with("bosses") else 8
 	for i in rows.size():
 		for j in cols:
 			var actor = CharacterModel.create(
@@ -95,14 +99,17 @@ func populate(group, poses, offset):
 				if poses
 				else (
 					j * PI / 4 + offset * PI / 8
-					if group != "bosses"
+					if not group.ends_with("bosses")
 					else (idx % 8) * PI / 4 + (PI / 8 if idx >= 8 else 0.)
 				)
 			)
-			var py = (i + .5) * 360 / rows.size() + actor.height * 7 - (8 if rows[i] == "titan" else 0)
+			var py = (i + .5) * 360 / rows.size() + actor.height * 7 - (8 if rows[i] in ["titan", "tock"] else 0)
 			actor.position = Vector3(((j + .5) * 640 / cols - 320) / 24, 0, (roundf(py) - 180) / 19.65965)
 			var state = POSES[idx] if poses else "idle"
 			var t = .89 if state.begins_with("wind") else .28
+			if group == "new_foes" and poses:
+				state = ["idle", "move", "windup", "attack", "attack", "attack", "held", "stun"][j]
+				t = [.0, .25, .91, .12, .49, .88, .0, .0][j]
 			if group == "heroes" and poses:
 				state = ["move", "attack", "attack", "attack", "skill", "held", "idle", "stun"][j]
 				t = [.2, .17, .36, .53, .33, .28, .3, .3][j]

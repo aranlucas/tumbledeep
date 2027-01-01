@@ -2,18 +2,20 @@
 
 # Tumbledeep
 
-A couch co-op dungeon romp for 1 to 4 players on one screen, inspired by *Rogue Heroes: Ruins of Tasos*. Everything is throwable, including your friends.
+A couch co-op dungeon romp for 1 to 4 players on one screen, inspired by *Rogue Heroes: Ruins of Tasos*. Everything is throwable, including your friends. Five floors, five boss fights, about 15 minutes a run.
 
 ![The Knight throws the Ranger across a pit to stand on a switch](docs/media/throw.gif)
 
-**[Watch the 46-second trailer, with sound](docs/media/trailer.mp4)**
+**[Watch the 58-second trailer, with sound](docs/media/trailer.mp4)**
 
 | | |
 |---|---|
 | ![Title screen with the controls](docs/media/title.png) | ![The village, with its five shops built](docs/media/village.png) |
 | ![Four heroes brawling in the Mossy Cellar](docs/media/cellar.png) | ![Bombugs exploding around Mother Morel](docs/media/mushrooms.png) |
 | ![The Slime King's shockwave](docs/media/slime-king.gif) | ![The Hungry Titan being fed bombs](docs/media/titan.gif) |
-| ![Archers taking aim over lava](docs/media/brawl.gif) | ![Dodging the Titan's shockwave](docs/media/titan.png) |
+| ![Snowmen and penguins on the ice of the Frozen Larder](docs/media/larder.png) | ![Big Chill, the yeti, charging and throwing snow](docs/media/big-chill.gif) |
+| ![Spinning clockwork soldiers between the belts of the Clockwork Deep](docs/media/clockwork.png) | ![Tick tries to wind Tock back up and is stopped by a heavy hit](docs/media/twins.gif) |
+| ![Throwing chickens home across a pit](docs/media/chickens.gif) | ![Archers taking aim over lava](docs/media/brawl.gif) |
 
 All of this footage is computer players using the same buttons people do. Made with Godot 4.8.
 

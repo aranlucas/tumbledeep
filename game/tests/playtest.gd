@@ -5,7 +5,7 @@ func _init() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.split("="); a[kv[0]] = kv[1]
 	var n := int(a.players); var runs := int(a.runs)
 	var tot := {win = 0, stuck = 0, time = 0.0, gems = 0, deaths = 0, revives = 0, friends = 0, bowled = 0, combos = 0}
-	var floors := [0, 0, 0]; var fight: Array[float] = []; var boss := [[], [], []]; var downs := {}; var notes: Array[String] = []; var puzzle: Array[float] = []
+	var floors := [0, 0, 0, 0, 0]; var fight: Array[float] = []; var boss := [[], [], [], [], []]; var downs := {}; var notes: Array[String] = []; var puzzle: Array[float] = []
 	for r in runs:
 		var meta := GameData.new_meta()
 		for k: String in meta.levels: meta.levels[k] = int(a.upgrades)
@@ -39,7 +39,7 @@ func _init() -> void:
 		floors[w.floor_n] += 1; tot.time += w.run_time; tot.gems += w.run_gems
 		for h in w.heroes: for k: String in ["deaths", "revives", "friends", "bowled", "combos"]: tot[k] += h.stats[k]
 	var avg := func(l: Array) -> String: return "-" if l.is_empty() else "%.0f" % (l.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / l.size())
-	print("%dP skill %s up %s team %s | win %d/%d stuck %d | ended f1/2/3 %s | %.1f min %d gems | fight %ss puzzle %ss boss %s/%s/%ss | per run: downs %.1f revives %.1f throws %.1f bowled %.1f combos %.1f" % [n, a.skill, a.upgrades, a.team, tot.win, runs, tot.stuck, floors, tot.time / runs / 60.0, tot.gems / runs, avg.call(fight), avg.call(puzzle), avg.call(boss[0]), avg.call(boss[1]), avg.call(boss[2]), tot.deaths / float(runs), tot.revives / float(runs), tot.friends / float(runs), tot.bowled / float(runs), tot.combos / float(runs)])
+	print("%dP skill %s up %s team %s | win %d/%d stuck %d | ended by floor %s | %.1f min %d gems | fight %ss puzzle %ss boss %ss | per run: downs %.1f revives %.1f throws %.1f bowled %.1f combos %.1f" % [n, a.skill, a.upgrades, a.team, tot.win, runs, tot.stuck, floors, tot.time / runs / 60.0, tot.gems / runs, avg.call(fight), avg.call(puzzle), "/".join(boss.map(func(b: Array) -> String: return avg.call(b))), tot.deaths / float(runs), tot.revives / float(runs), tot.friends / float(runs), tot.bowled / float(runs), tot.combos / float(runs)])
 	print("   downs: ", downs)
 	for s in notes.slice(0, 4): print("   STUCK ", s)
 	quit()

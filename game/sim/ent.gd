@@ -15,4 +15,8 @@ var thrower: Hero = null
 var air_hits := {}
 ## Foes knocked over by the current flight.
 var bowled := 0
+## Extra bounces used up in the current flight.
+var hops := 0
+## Velocity carried along on ice.
+var glide := Vector2.ZERO
 var dead := false

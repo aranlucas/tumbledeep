@@ -20,5 +20,12 @@ const VALUES = {
   "monk": 1.41,
   "tailor": 1.49,
   "ghost": 1.32,
-  "skull": 0.62
+  "skull": 0.62,
+  "penguin": 1.16,
+  "snowling": 1.41,
+  "cogling": 1.31,
+  "kettle": 1.17,
+  "yeti": 3.55,
+  "tick": 2.98,
+  "tock": 2.84
 }

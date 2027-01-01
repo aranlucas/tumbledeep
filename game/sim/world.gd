@@ -3,7 +3,8 @@ class_name World extends RefCounted
 const W := 22
 const H := 13
 const TICK := 1.0 / 60.0
-enum { FLOOR, WALL, PIT, SPIKE, BRIDGE, CRACK }
+enum { FLOOR, WALL, PIT, SPIKE, BRIDGE, CRACK, ICE, BELT_E, BELT_W }
+const BELT_SPEED := 2.3
 const DIR := {&"n": Vector2(0, -1), &"s": Vector2(0, 1), &"e": Vector2(1, 0), &"w": Vector2(-1, 0)}
 const OPP := {&"n": &"s", &"s": &"n", &"e": &"w", &"w": &"e"}
 const DOOR_TILES := {&"n": [Vector2i(10, 0), Vector2i(11, 0)], &"s": [Vector2i(10, 12), Vector2i(11, 12)], &"w": [Vector2i(0, 5), Vector2i(0, 6), Vector2i(0, 7)], &"e": [Vector2i(21, 5), Vector2i(21, 6), Vector2i(21, 7)]}
@@ -41,6 +42,8 @@ var winds := 0
 var wipe_t := 0.0
 var puzzle_started := false
 var fields := {}
+## Rooms already met in this run, so a longer run keeps showing new ones.
+var seen := {}
 
 func _init(seed_value: int, saved := {}) -> void:
 	rng.seed = seed_value
@@ -72,6 +75,10 @@ func tile(p: Vector2) -> int:
 	var i := floori(p.x); var j := floori(p.y)
 	return WALL if i < 0 or j < 0 or i >= W or j >= H else room.grid[j * W + i]
 
+## Somewhere a foe can appear or a hero can be put back.
+static func ground(t: int) -> bool:
+	return t == FLOOR or t == ICE or t == BELT_E or t == BELT_W
+
 static func solid(t: int) -> bool:
 	return t == WALL or t == CRACK
 
@@ -93,13 +100,23 @@ func targets() -> Array[Hero]:
 
 ## The nearest floor to a point, for putting people back on their feet.
 func dry(p: Vector2) -> Vector2:
-	if tile(p) == FLOOR: return p
+	if ground(tile(p)): return p
 	var best := p; var bd := 1e9
 	for j in range(1, H - 1):
 		for i in range(1, W - 1):
 			var c := Vector2(i + 0.5, j + 0.5)
-			if room.grid[j * W + i] == FLOOR and c.distance_to(p) < bd: bd = c.distance_to(p); best = c
+			if ground(room.grid[j * W + i]) and c.distance_to(p) < bd: bd = c.distance_to(p); best = c
 	return best
+
+## Where somebody who fell should come back: never marooned on a puzzle island.
+func ashore(p: Vector2) -> Vector2:
+	var at := dry(p)
+	if room.type != &"puzzle" or room.cleared: return at
+	for o in room.things:
+		if o.kind != &"altar": continue
+		var bank := dry(o.pos + Vector2(0, 1.3))
+		if field(8100, bank)[floori(at.y) * W + floori(at.x)] >= 1e5: return bank
+	return at
 
 func _bad(p: Vector2, r: float, avoid: bool) -> bool:
 	if solid(tile(p + Vector2(-r, -r))) or solid(tile(p + Vector2(r, -r))) or solid(tile(p + Vector2(-r, r))) or solid(tile(p + Vector2(r, r))):
@@ -223,12 +240,12 @@ func add_foe(kind: StringName, pos: Vector2, hp_mul := 1.0) -> Foe:
 	foes.append(e)
 	return e
 
-const THING_R := {&"pot": 0.36, &"bomb": 0.34, &"plant": 0.38, &"skull": 0.36, &"chest": 0.5, &"altar": 0.55, &"plate": 0.65, &"gong": 0.45, &"brazier": 0.36, &"pedestal": 0.45, &"plot": 1.1, &"stand": 0.4, &"dummy": 0.42, &"chicken": 0.32, &"stairs": 1.2}
+const THING_R := {&"pot": 0.36, &"bomb": 0.34, &"plant": 0.38, &"skull": 0.36, &"chest": 0.5, &"altar": 0.55, &"plate": 0.65, &"gong": 0.45, &"brazier": 0.36, &"pedestal": 0.45, &"plot": 1.1, &"stand": 0.4, &"dummy": 0.42, &"chicken": 0.32, &"stairs": 1.2, &"nest": 2.0}
 func make_thing(kind: StringName, pos: Vector2, data := &"", n := 0) -> Thing:
 	var o := Thing.new()
 	o.id = next_id; next_id += 1
 	o.kind = kind; o.pos = pos; o.data = data; o.n = n; o.r = THING_R[kind]
-	o.solid = not (kind in [&"plate", &"skull", &"chicken", &"stairs", &"bomb"])
+	o.solid = not (kind in [&"plate", &"skull", &"chicken", &"stairs", &"bomb", &"nest"])
 	return o
 
 func add_thing(kind: StringName, pos: Vector2, data := &"", n := 0) -> Thing:
@@ -247,14 +264,29 @@ func build_room(id: int, cell: Vector2i, type: StringName, tpl: Dictionary) -> R
 	rm.cleared = type in [&"start", &"treasure", &"town"]
 	rm.grid.resize(W * H); rm.grid.fill(WALL)
 	var flip := type != &"boss" and type != &"town" and chance(0.5)
-	const TILES := {"#": WALL, "o": PIT, "^": SPIKE, "=": BRIDGE, "X": CRACK}
-	const KINDS := {"P": &"pot", "B": &"plant", "T": &"brazier", "A": &"altar", "p": &"plate", "G": &"gong", "C": &"chest"}
+	var TILES := {"#": WALL, "o": PIT, "^": SPIKE, "=": BRIDGE, "X": CRACK, "i": ICE, ">": BELT_W if flip else BELT_E, "<": BELT_E if flip else BELT_W}
+	const KINDS := {"P": &"pot", "B": &"plant", "T": &"brazier", "A": &"altar", "p": &"plate", "G": &"gong", "C": &"chest", "K": &"chicken", "N": &"nest"}
 	for j in 11:
 		for i in 20:
 			var ch: String = tpl.rows[j][19 - i if flip else i]
 			rm.grid[(j + 1) * W + i + 1] = TILES.get(ch, FLOOR)
 			if KINDS.has(ch): rm.things.append(make_thing(KINDS[ch], Vector2(i + 1.5, j + 1.5), &"" if ch != "C" else (&"key" if type == &"puzzle" else &"gems")))
+	if floor_n == 2 and type != &"boss" and type != &"town": _frost(rm)
 	return rm
+
+## The larder is never quite dry: every room there gets a few frozen puddles.
+func _frost(rm: Room) -> void:
+	for k in rng.randi_range(2, 3):
+		var w := rng.randi_range(3, 5); var x := rng.randi_range(3, 18 - w); var y := rng.randi_range(2, 8)
+		for j in range(y, y + 3): for i in range(x, x + w): if rm.grid[j * W + i] == FLOOR and not ((i == x or i == x + w - 1) and j != y + 1): rm.grid[j * W + i] = ICE
+
+## Rooms for one floor, best last: those made for this floor, then any not met yet this run.
+func _room_list(all: Array) -> Array:
+	var ok := shuffled(all.filter(func(f: Dictionary) -> bool: return f.floor <= floor_n and f.get("only", floor_n) == floor_n))
+	var score := func(f: Dictionary) -> int: return 2 if f.has("only") else 0 if seen.has(f.id) else 1
+	var out := []
+	for s in 3: out.append_array(ok.filter(func(f: Dictionary) -> bool: return score.call(f) == s))
+	return out
 
 ## A small tree of rooms: start, fights, a side treasure, a puzzle holding the key, and the boss behind a lock.
 func build_floor() -> void:
@@ -278,21 +310,22 @@ func build_floor() -> void:
 		var boss: int = bosses[0]
 		leaves.erase(boss)
 		var side := shuffled(leaves)
-		var fights := shuffled(Rooms.FIGHTS.filter(func(f: Dictionary) -> bool: return f.floor <= floor_n))
+		var fights := _room_list(Rooms.FIGHTS)
 		rooms.clear()
 		for i in cells.size():
 			var c := cells[i]
 			if i == 0: rooms.append(build_room(i, c.p, &"start", Rooms.SPECIAL.start))
 			elif i == boss: rooms.append(build_room(i, c.p, &"boss", Rooms.SPECIAL[GameData.FLOORS[floor_n].boss]))
-			elif i == side[0]: rooms.append(build_room(i, c.p, &"puzzle", pick(Rooms.PUZZLES)))
+			elif i == side[0]: rooms.append(build_room(i, c.p, &"puzzle", _room_list(Rooms.PUZZLES).back()))
 			elif i == side[1]: rooms.append(build_room(i, c.p, &"treasure", Rooms.SPECIAL.treasure))
 			else:
 				var rm := build_room(i, c.p, &"fight", fights.pop_back())
-				rm.waves = 1 if floor_n == 0 and c.depth < 2 else 3 if floor_n == 2 else 2
+				rm.waves = 1 if floor_n == 0 and c.depth < 2 else 3 if floor_n >= 3 else 2
 				rooms.append(rm)
 		for i in range(1, cells.size()):
 			rooms[cells[i].parent].doors.append({dir = cells[i].dir, to = i, locked = i == boss})
 			rooms[i].doors.append({dir = OPP[cells[i].dir], to = cells[i].parent, locked = false})
+		for r in rooms: seen[r.tpl] = true
 		return
 	push_error("floor generation failed")
 
@@ -343,7 +376,7 @@ func _beside(at: Vector2) -> Vector2:
 	for reach: float in [1.3, 1.9, 2.5]:
 		for i in 8:
 			var p := at + Vector2.from_angle(PI / 2 + i * TAU / 8) * reach
-			if _bad(p, 0.42, true) or tile(p) != FLOOR or not line_clear(at, p): continue
+			if _bad(p, 0.42, true) or not ground(tile(p)) or not line_clear(at, p): continue
 			if heroes.any(func(q: Hero) -> bool: return q.pos.distance_to(p) < 0.9): continue
 			if room.things.any(func(o: Thing) -> bool: return not o.dead and o.solid and o.pos.distance_to(p) < o.r + 0.5): continue
 			return p
@@ -371,7 +404,7 @@ func apply_levels(h: Hero, full := false) -> void:
 func _reset_heroes() -> void:
 	for h in heroes:
 		Combat.let_go(self, h)
-		h.held_by = null; h.air = false; h.z = 0.0; h.state = &"normal"; h.kick = Vector2.ZERO; h.iframes = 1.0; h.thrower = null; h.winded = false; h.gulp = 0.0; h.gulper = null
+		h.held_by = null; h.air = false; h.z = 0.0; h.state = &"normal"; h.kick = Vector2.ZERO; h.iframes = 1.0; h.thrower = null; h.winded = false; h.gulp = 0.0; h.gulper = null; h.ice = 0.0; h.glide = Vector2.ZERO; h.quilt_floor = -1
 		apply_levels(h, true)
 
 # --- scenes --------------------------------------------------------------------------------------------------------
@@ -390,7 +423,7 @@ func enter_town() -> void:
 	emit(&"scene", Vector2.ZERO, {s = &"town"})
 
 func start_run() -> void:
-	scene = &"dungeon"; floor_n = 0; run_gems = 0; run_time = 0.0; meta.runs += 1
+	seen.clear(); scene = &"dungeon"; floor_n = 0; run_gems = 0; run_time = 0.0; meta.runs += 1
 	_reset_heroes()
 	for h in heroes:
 		h.relics.clear(); h.stats = Hero.new_stats(); h.kill_count = 0
@@ -407,7 +440,7 @@ func enter_room(rm: Room, dir: StringName) -> void:
 	var skulls := room.things.filter(func(o: Thing) -> bool: return o.kind == &"skull" and not o.dead)
 	for h in heroes:
 		Combat.let_go(self, h)
-		h.air = false; h.z = 0.0; h.kick = Vector2.ZERO; h.gulp = 0.0; h.gulper = null; h.iframes = maxf(h.iframes, 0.8)
+		h.air = false; h.z = 0.0; h.kick = Vector2.ZERO; h.gulp = 0.0; h.gulper = null; h.ice = 0.0; h.glide = Vector2.ZERO; h.iframes = maxf(h.iframes, 0.8)
 		if h.alive(): h.state = &"normal"
 	# Whatever was still on the floor comes along. A key left behind would lock the party out of the boss.
 	if room and room != rm:
@@ -439,7 +472,8 @@ func enter_room(rm: Room, dir: StringName) -> void:
 	emit(&"enter", Vector2.ZERO, {s = rm.type, first = first, dir = dir})
 	if rm.type == &"boss" and not rm.cleared:
 		var f: Dictionary = GameData.FLOORS[floor_n]
-		add_foe(f.boss, Vector2(11, 2.6 if f.boss == &"titan" else 4.0), GameData.PARTY_BOSS_HP[heroes.size() - 1])
+		var cast: Array = f.get("cast", [f.boss])
+		for i in cast.size(): add_foe(cast[i], Vector2(11 + (i - (cast.size() - 1) / 2.0) * 7.0, 2.6 if f.boss == &"titan" else 4.0), GameData.PARTY_BOSS_HP[heroes.size() - 1])
 		emit(&"boss", Vector2(11, 4), {s = f.boss_name})
 
 func spawn_wave(budget: float, mix: Array) -> void:
@@ -448,7 +482,7 @@ func spawn_wave(budget: float, mix: Array) -> void:
 	for j in range(1, H - 1):
 		for i in range(1, W - 1):
 			var c := Vector2(i + 0.5, j + 0.5)
-			if room.grid[j * W + i] != FLOOR: continue
+			if not ground(room.grid[j * W + i]): continue
 			if living().any(func(h: Hero) -> bool: return h.pos.distance_to(c) < 4.0): continue
 			if room.things.any(func(o: Thing) -> bool: return not o.dead and o.pos.distance_to(c) < 0.9): continue
 			spots.append(c)
@@ -475,7 +509,7 @@ func _clear_room() -> void:
 			for o in room.things: if o.kind == &"skull" and o.n == h.slot: at = o.pos
 			Combat.revive(self, h, 2, null, at)
 	if room.type != &"boss": return
-	if floor_n < 2:
+	if floor_n < GameData.FLOORS.size() - 1:
 		var n := maxi(3, heroes.size() + 1); var ids := relic_choices(n)
 		for o in room.things: if o.kind == &"pot" and absf(o.pos.y - 7.6) < 1.0: o.dead = true
 		for i in n: add_thing(&"pedestal", Vector2(11 + (i - (n - 1) / 2.0) * 2.6, 7.6), ids[i])
@@ -506,6 +540,7 @@ func _step_room(dt: float) -> void:
 		if wave == 0 and (room.tpl == &"island" or room.tpl == &"vault" or puzzle_started):
 			wave_t -= dt
 			if wave_t <= 0.0: wave = 1; spawn_wave(2.4 + floor_n, [&"bat", &"archer", &"slime"] if room.tpl == &"gongs" else [&"slime", &"bat", &"bombug"])
+		if room.tpl == &"coop": _step_coop(dt)
 		var latches := room.things.filter(func(o: Thing) -> bool: return (o.kind == &"plate" or o.kind == &"gong") and not o.dead)
 		if not latches.is_empty():
 			var need := latches_needed()
@@ -533,6 +568,14 @@ func _step_room(dt: float) -> void:
 		var p := Vector2(pick([1.5, 2.5, 19.5, 20.5]), pick([1.5, 2.5, 10.5, 11.5]))
 		if tile(p) == FLOOR and room.things.all(func(o: Thing) -> bool: return o.dead or o.pos.distance_to(p) > 0.8):
 			add_thing(&"pot", p, &"respawned"); emit(&"poof", p)
+
+## Chickens home to roost: throw every one of them onto the island.
+func _step_coop(dt: float) -> void:
+	var birds := room.things.filter(func(o: Thing) -> bool: return o.kind == &"chicken" and not o.dead)
+	if room_t <= dt * 1.5: for i in range(mini(5, heroes.size() + 2), birds.size()): birds[i].dead = true
+	if birds.any(func(o: Thing) -> bool: return not o.dead and o.data != &"home"): return
+	room.cleared = true; fields.clear()
+	add_thing(&"chest", Vector2(4.5, 10.5), &"key"); emit(&"solved", Vector2(11, 6.5))
 
 ## Moving on is a group decision: one player in a doorway starts a count, everyone there goes at once.
 func _step_exits(dt: float) -> void:
@@ -574,6 +617,13 @@ func _step_exits(dt: float) -> void:
 		trans = {t = 0.0, dur = 0.9 if stairs else 0.5, dir = dir, to = to, done = false, scene = &"" if not stairs else (&"dungeon" if stairs.data == &"dungeon" else &"floor")}
 		emit(&"leave", Vector2.ZERO, {dir = dir})
 
+func nested(p: Vector2) -> bool:
+	return room.things.any(func(o: Thing) -> bool: return o.kind == &"nest" and absf(o.pos.x - p.x) < 3.4 and absf(o.pos.y - p.y) < 1.6)
+
+func twin(e: Foe) -> Foe:
+	for o in foes: if o.kind == GameData.TWIN.get(e.kind, &"") and o.state != &"dead": return o
+	return null
+
 func _step_shots(dt: float) -> void:
 	for s in shots:
 		s.life -= dt
@@ -585,8 +635,9 @@ func _step_shots(dt: float) -> void:
 		if solid(tile(s.pos)): s.life = 0.0; emit(&"tink", s.pos); continue
 		if s.foe:
 			for h in heroes:
-				if h.targetable() and h.state != &"held" and h.state != &"thrown" and h.pos.distance_to(s.pos) < h.r + s.r and Combat.hurt_hero(self, h, s.dmg, s.pos - s.vel, 5.0): s.life = 0.0; break
+				if h.targetable() and h.state != &"held" and h.state != &"thrown" and h.pos.distance_to(s.pos) < h.r + s.r and (Combat.ice_hero(self, h, s) if s.kind == &"snowball" else Combat.hurt_hero(self, h, s.dmg, s.pos - s.vel, 5.0)): s.life = 0.0; break
 			continue
+		for h in heroes: if h.ice > 0.0 and h != s.owner and h.pos.distance_to(s.pos) < h.r + s.r + 0.2: Combat.thaw(self, h, s.owner); s.life = 0.0
 		if not s.fire and s.kind != &"wave":
 			for o in room.things:
 				if o.kind == &"brazier" and o.pos.distance_to(s.pos) < 0.75:
@@ -619,6 +670,11 @@ func _step_zones(dt: float) -> void:
 			&"ring":
 				for h in heroes:
 					if h.targetable() and not z.hit.has(h.id) and h.z < 0.25 and absf(h.pos.distance_to(z.pos) - ring_radius(z)) < 0.35: z.hit[h.id] = true; Combat.hurt_hero(self, h, z.dmg, z.pos)
+			&"steam":
+				for h in heroes:
+					if not h.targetable(): continue
+					var o: Vector2 = (h.pos - z.pos).rotated(-z.a).abs()
+					if o.length() < 3.4 and minf(o.x, o.y) < 0.42: Combat.hurt_hero(self, h, z.dmg, z.pos, 6.0)
 			&"fire":
 				for h in heroes: if h.targetable() and h.pos.distance_to(z.pos) < z.r: Combat.hurt_hero(self, h, z.dmg, z.pos, 3.0)
 				for e in foes: if not e.boss and e.burn <= 0 and e.active() and e.pos.distance_to(z.pos) < z.r: e.burn = 3
@@ -629,7 +685,7 @@ func _step_zones(dt: float) -> void:
 					emit(&"smash" if z.kind == &"slam" else &"splat", z.pos, {r = z.r})
 					for h in heroes: if h.targetable() and h.pos.distance_to(z.pos) < z.r: Combat.hurt_hero(self, h, z.dmg, z.pos, 9.0 if z.kind == &"slam" else 4.0)
 			&"spawn":
-				add_foe(z.spawn, z.pos, GameData.PARTY_FOE_HP[maxi(0, heroes.size() - 1)] * (1.0 + 0.22 * floor_n)); emit(&"spawn", z.pos)
+				add_foe(z.spawn, z.pos, GameData.PARTY_FOE_HP[maxi(0, heroes.size() - 1)] * (1.0 + 0.16 * floor_n)); emit(&"spawn", z.pos)
 	zones = zones.filter(func(z: Dictionary) -> bool: return z.t < z.dur)
 
 func _step_pickups(dt: float) -> void:
@@ -675,15 +731,26 @@ func _step_things(dt: float) -> void:
 			&"plant": if o.on: o.t -= dt; if o.t <= 0.0: o.on = false; emit(&"poof", o.pos)
 			&"dummy": o.t = maxf(0.0, o.t - dt)
 			&"chicken":
-				if not o.held_by and not o.air:
+				if not o.held_by and not o.air and o.data != &"home":
 					o.t -= dt
 					if o.t <= 0.0: o.t = rng.randf_range(0.5, 2.2); o.face = rng.randf() * TAU; o.n = 1 if chance(0.5) else 0
 					if o.n: move(o, Vector2.from_angle(o.face) * 1.2 * dt, true)
 	room.things = room.things.filter(func(o: Thing) -> bool: return not o.dead)
+	_step_belts(dt)
 	if spikes_up():
 		for h in heroes: if h.targetable() and h.z < 0.1 and h.state != &"held" and tile(h.pos) == SPIKE: Combat.hurt_hero(self, h, 1, h.pos - Vector2.from_angle(h.face), 3.0)
 		for e in foes: if e.z < 0.1 and e.kind != &"bat" and not e.held_by and tile(e.pos) == SPIKE and not e.air_hits.has(-1): e.air_hits[-1] = true; Combat.hurt_foe(self, e, 5, {heavy = true, by = e.last_hit, raw = true})
 	else: for e in foes: e.air_hits.erase(-1)
+
+## Belts carry whatever stands on them, but never tip anybody into a pit.
+func _step_belts(dt: float) -> void:
+	if floor_n != 4 or scene == &"town": return
+	var drag := func(e: Ent) -> void:
+		var t := tile(e.pos)
+		if t == BELT_E or t == BELT_W: move(e, Vector2(BELT_SPEED * dt * (1.0 if t == BELT_E else -1.0), 0), true)
+	for h in heroes: if h.targetable() and h.z < 0.1 and not h.held_by and not h.air: drag.call(h)
+	for e in foes: if e.active() and not e.boss and e.kind != &"bat" and not e.held_by and not e.air: drag.call(e)
+	for o in room.things: if (o.kind == &"bomb" or o.kind == &"skull") and not o.held_by and not o.air: drag.call(o)
 
 func step(inputs: Array[HeroInput], dt := TICK) -> void:
 	time += dt; scene_t += dt

@@ -3,6 +3,8 @@ class_name Combat
 
 ## h: by, kick (Vector2), heavy, stun, freeze, fire, from (Vector2), raw
 static func hurt_foe(w: World, e: Foe, amount: float, h := {}) -> bool:
+	# A stopped twin is out of the fight until it is rewound.
+	if e.down: w.emit(&"clank", e.pos); return false
 	if not e.active(): return false
 	var by: Hero = h.get("by"); var heavy: bool = h.get("heavy", false); var kick: Vector2 = h.get("kick", Vector2.ZERO)
 	var dmg := amount
@@ -16,6 +18,11 @@ static func hurt_foe(w: World, e: Foe, amount: float, h := {}) -> bool:
 		if absf(angle_difference(e.face, (h.from - e.pos).angle())) < 1.05:
 			w.emit(&"clank", e.pos); e.kick += kick * 0.5
 			return false
+	# A spinning cogling turns light hits aside.
+	if e.kind == &"cogling" and e.state == &"attack" and not heavy:
+		w.emit(&"clank", e.pos); return false
+	# A heavy hit knocks a twin off winding up the other.
+	if e.state == &"rewind" and heavy: e.enter(&"stun", 1.4); e.cd = 2.5; w.emit(&"foiled", e.pos)
 	if e.kind == &"titan": dmg *= 1.6 if e.state == &"stun" else 0.6
 	elif e.boss and e.state == &"stun": dmg *= 1.5
 	if e.state == &"frozen" and heavy:
@@ -26,7 +33,7 @@ static func hurt_foe(w: World, e: Foe, amount: float, h := {}) -> bool:
 		e.enter(&"idle")
 		for o in w.foes:
 			if o != e and o.active() and o.pos.distance_to(e.pos) < 2.2: o.kick += (o.pos - e.pos) * 3.0; damage(w, o, 4.0, by)
-	if h.get("fire", false) and e.burn <= 0: e.burn = 3; e.burn_t = 0.5
+	if (h.get("fire", false) or (by and by.has(&"ember") and not h.has("raw") and w.chance(0.25))) and e.burn <= 0: e.burn = 3; e.burn_t = 0.5
 	e.kick += kick * (0.08 if e.boss else 0.5 if e.kind == &"boar" else 0.0 if e.kind == &"spitter" else 1.0)
 	e.stop = 0.085 if heavy else 0.04
 	w.emit(&"hit", e.pos, {n = roundi(dmg), id = e.id, heavy = heavy, r = e.r})
@@ -44,10 +51,16 @@ static func hurt_foe(w: World, e: Foe, amount: float, h := {}) -> bool:
 	return true
 
 static func damage(w: World, e: Foe, dmg: float, by: Hero) -> void:
-	if e.state == &"dead": return
+	if e.state == &"dead" or e.down: return
 	if by: by.stats.damage += minf(dmg, e.hp); e.last_hit = by
 	e.hp -= dmg; e.flash = 1.0
-	if e.hp <= 0.0: kill(w, e, by if by else e.last_hit)
+	if e.hp > 0.0: return
+	var other := w.twin(e)
+	if other and not other.down:
+		e.hp = 0.0; e.down = true; e.z = 0.0; e.burn = 0; e.enter(&"stun", 999.0); w.emit(&"stopped", e.pos, {s = e.kind}); w.hitstop = 0.12
+		return
+	kill(w, e, by if by else e.last_hit)
+	if other: kill(w, other, by)
 
 static func kill(w: World, e: Foe, by: Hero) -> void:
 	if e.state == &"dead": return
@@ -57,6 +70,7 @@ static func kill(w: World, e: Foe, by: Hero) -> void:
 	w.emit(&"bossdead" if e.boss else &"die", e.pos, {s = e.kind})
 	if by:
 		by.stats.kills += 1; by.kill_count += 1
+		if by.has(&"drum") and by.alive(): by.stamina = minf(by.max_stamina, by.stamina + 20.0); by.winded = false
 		if by.has(&"fang") and by.kill_count % 6 == 0 and by.alive(): heal(w, by, 1)
 	var g: int = GameData.FOES[e.kind].gems
 	if e.boss:
@@ -73,27 +87,42 @@ static func heal(w: World, h: Hero, n: int) -> void:
 	w.emit(&"heal", h.pos, {slot = h.slot})
 
 static func hurt_hero(w: World, h: Hero, dmg: int, from: Vector2, kick := 7.0) -> bool:
-	if h.iframes > 0.0 or w.scene != &"dungeon" or h.state in [&"ghost", &"fall", &"held", &"thrown", &"dodge"]: return false
+	if h.iframes > 0.0 or w.scene != &"dungeon" or h.state in [&"ghost", &"fall", &"held", &"thrown", &"dodge", &"iced"]: return false
 	if h.state == &"skill" and h.kind == &"knight": return false
 	h.hp -= dmg; h.iframes = 1.1
 	h.kick = (h.pos - from).normalized() * kick
 	w.emit(&"ouch", h.pos, {slot = h.slot, n = dmg})
 	let_go(w, h)
+	if h.hp <= 0 and h.has(&"quilt") and h.quilt_floor != w.floor_n: h.quilt_floor = w.floor_n; h.hp = 2; h.iframes = 2.0; w.emit(&"quilt", h.pos, {slot = h.slot})
 	if h.hp <= 0: down(w, h)
 	else: h.state = &"hurt"; h.t = 0.0; h.dur = 0.18; h.z = 0.0
 	return true
+
+## Snowballs sting, then lock you in a block of ice.
+static func ice_hero(w: World, h: Hero, s: Dictionary) -> bool:
+	if not hurt_hero(w, h, s.dmg, s.pos - s.vel, 4.0): return false
+	if h.alive(): h.state = &"iced"; h.t = 0.0; h.ice = 2.6; h.z = 0.0; w.emit(&"iced", h.pos, {slot = h.slot})
+	return true
+
+static func thaw(w: World, h: Hero, by: Hero) -> void:
+	h.ice = 0.0; h.iframes = maxf(h.iframes, 0.8)
+	if h.state == &"iced": h.state = &"normal"
+	w.emit(&"thaw", h.pos, {slot = h.slot})
+	if not by or by == h: return
+	by.stats.combos += 1
+	for e: Foe in w.foes.duplicate(): if e.pos.distance_to(h.pos) < 1.9 + e.r: hurt_foe(w, e, 4.0, {by = by, heavy = true, stun = 0.8, kick = (e.pos - h.pos).normalized() * 7.0})
 
 static func let_go(_w: World, h: Hero) -> void:
 	var c := h.carry
 	if not c: return
 	h.carry = null; c.held_by = null; c.z = 0.0; c.pos = h.pos
-	if c is Hero: c.state = &"normal"; c.iframes = maxf(c.iframes, 0.5)
+	if c is Hero: c.state = &"iced" if c.ice > 0.0 else &"normal"; c.iframes = maxf(c.iframes, 0.5)
 	elif c is Foe: c.enter(&"stun", 99.0 if c.kind == &"bombug" else 0.8)
 
 static func down(w: World, h: Hero) -> void:
 	if h.held_by: h.held_by.carry = null; h.held_by = null
 	let_go(w, h)
-	h.hp = 0; h.state = &"ghost"; h.t = 0.0; h.air = false; h.z = 0.0; h.kick = Vector2.ZERO; h.ghost_cd = 0.6
+	h.hp = 0; h.state = &"ghost"; h.t = 0.0; h.air = false; h.z = 0.0; h.kick = Vector2.ZERO; h.ghost_cd = 0.6; h.ice = 0.0
 	h.stats.deaths += 1
 	w.add_thing(&"skull", h.safe if w.pit(w.tile(h.pos)) else h.pos, &"", h.slot)
 	w.emit(&"down", h.pos, {slot = h.slot})
@@ -112,7 +141,7 @@ static func dunk(w: World, skull: Thing, altar: Thing, by: Hero) -> void:
 	skull.dead = true
 	if skull.held_by: skull.held_by.carry = null; skull.held_by = null
 	if not h: return
-	revive(w, h, h.max_hp if w.level(&"garden") >= 3 else ceili(h.max_hp * 0.5), by, altar.pos + Vector2(0, 0.95))
+	revive(w, h, h.max_hp if w.level(&"garden") >= 3 or (by and by.has(&"ladle")) else ceili(h.max_hp * 0.5), by, altar.pos + Vector2(0, 0.95))
 	h.iframes = 2.5
 	w.emit(&"dunk", altar.pos, {slot = h.slot, by = by.slot if by else -1})
 
@@ -122,6 +151,7 @@ static func break_pot(w: World, o: Thing, by: Hero) -> void:
 	if o.held_by: o.held_by.carry = null; o.held_by = null
 	w.emit(&"pot", o.pos)
 	if by: by.stats.pots += 1
+	if by and o.air and by.has(&"popcorn"): explode(w, o.pos, by, true)
 	if w.scene != &"dungeon" or o.data == &"respawned": return
 	var r := w.rng.randf()
 	if r < 0.5: w.drop(&"gem", o.pos)
@@ -170,7 +200,7 @@ static func explode(w: World, at: Vector2, by: Hero, small := false) -> void:
 static func launch(w: World, e: Ent, vel: Vector2, vz: float, by: Hero) -> void:
 	if e is Hero: let_go(w, e); e.state = &"thrown"; e.t = 0.0; e.kick = Vector2.ZERO
 	if e.held_by: e.held_by.carry = null; e.held_by = null
-	e.air = true; e.vel = vel; e.vz = vz; e.thrower = by; e.air_hits = {}; e.bowled = 0
+	e.air = true; e.vel = vel; e.vz = vz; e.thrower = by; e.air_hits = {}; e.bowled = 0; e.hops = 0
 	e.z = maxf(e.z, 0.05)
 
 static func _feed(w: World, titan: Foe, by: Hero, friend: bool) -> void:
@@ -203,6 +233,15 @@ static func forecast(w: World, c: Ent, from: Vector2, vel: Vector2, vz: float) -
 		if z <= 0.0 or (pot and (wx or wy)): break
 	return {path = path, at = p, pit = w.pit(w.tile(p))}
 
+## Spring Heels only bounce at foes, and never off an island or into a pit.
+static func _springy(w: World, h: Hero) -> bool:
+	if not w.foes.any(func(e: Foe) -> bool: return e.active() and not e.down): return false
+	var v := h.vel * 0.85; var p := h.pos
+	for i in 12:
+		p += v * 0.625 / 12.0
+		if World.solid(w.tile(p)): return false
+	return not w.pit(w.tile(p))
+
 static func fly(w: World, e: Ent, dt: float) -> void:
 	var step := e.vel * dt
 	var wall_x := World.solid(w.tile(Vector2(e.pos.x + step.x + signf(step.x) * 0.3, e.pos.y)))
@@ -230,7 +269,7 @@ static func fly(w: World, e: Ent, dt: float) -> void:
 				f.fuse = 0.0; return
 			if h and t.kind == &"titan" and t.state == &"windup2":
 				_feed(w, t, by, true); h.gulp = 0.6; h.gulper = t; h.pos = t.pos + Vector2(0, 0.9); h.z = 0.0; return
-			hurt_foe(w, t, (14.0 if h.has(&"bowling") else 8.0) * arms if h else 7.0 * arms if f else 5.0 * arms, {by = by, heavy = true, stun = 1.1, kick = e.vel.normalized() * 11.0})
+			hurt_foe(w, t, (14.0 if h.has(&"bowling") else 8.0) * (1.6 if h.ice > 0.0 else 1.0) * arms if h else 7.0 * arms if f else 5.0 * arms, {by = by, heavy = true, stun = 1.1, kick = e.vel.normalized() * 11.0})
 			if by: by.stats.bowled += 1
 			e.bowled += 1
 			if e.bowled == 3: w.emit(&"strike", e.pos, {slot = by.slot if by else -1}); w.hitstop = maxf(w.hitstop, 0.09)
@@ -250,15 +289,21 @@ static func fly(w: World, e: Ent, dt: float) -> void:
 		h.air = false
 		if in_pit: h.state = &"fall"; h.t = 0.0; h.dur = 0.55; h.stats.pits += 1; w.emit(&"fall", h.pos, {slot = h.slot}); return
 		h.state = &"normal"; h.iframes = maxf(h.iframes, 0.35); h.lift_cd = maxf(h.lift_cd, 0.25)
+		if h.ice > 0.0 and not h.thrower: h.state = &"iced"
 		if h.thrower:
 			w.emit(&"land", h.pos, {slot = h.slot})
 			for t: Foe in w.foes.duplicate():
 				if t.pos.distance_to(h.pos) < 1.7 + t.r and not h.air_hits.has(t.id): hurt_foe(w, t, 3.0 * arms, {by = h.thrower, heavy = true, stun = 0.7, kick = (t.pos - h.pos).normalized() * 8.0})
+			if h.ice > 0.0: thaw(w, h, h.thrower)
+			if h.thrower.has(&"spring") and h.hops == 0 and _springy(w, h):
+				h.hops = 1; h.air = true; h.state = &"thrown"; h.z = 0.05; h.vz = 5.0; h.vel *= 0.85; h.air_hits = {}; w.emit(&"boing", h.pos, {slot = h.slot}); return
+		if w.tile(h.pos) == World.ICE: h.glide = h.vel * 0.7
 	elif f:
 		f.air = false
 		if in_pit: w.emit(&"fall", f.pos); kill(w, f, by); return
 		if f.kind == &"bombug": f.fuse = 0.0; return
 		f.enter(&"stun", 0.9); damage(w, f, 3.0 * arms, by)
+		if w.tile(f.pos) == World.ICE: f.kick = f.vel; f.last_hit = by
 	elif o.kind == &"pot":
 		if in_pit: o.dead = true; w.emit(&"fall", o.pos); return
 		break_pot(w, o, by)
@@ -267,6 +312,8 @@ static func fly(w: World, e: Ent, dt: float) -> void:
 		w.emit(&"fall", o.pos)
 		if o.kind == &"bomb": o.dead = true
 		else: o.pos = o.thrower.safe if o.thrower else Vector2(11, 6.5); o.air = false
+	elif o.kind == &"chicken" and w.room.tpl == &"coop" and w.nested(o.pos):
+		o.air = false; o.data = &"home"; o.n = 0; o.vel = Vector2.ZERO; w.puzzle_started = true; w.emit(&"roost", o.pos)
 	else:
 		o.vz = -o.vz * 0.3; o.vel *= 0.4
 		if absf(o.vz) < 1.2: o.air = false
@@ -280,8 +327,9 @@ static func sweep(w: World, h: Hero, radius: float, arc: float, dmg: float, more
 		if e.held_by or not _in_arc(h, e, radius, arc): continue
 		var hit := {by = h, from = h.pos, kick = (e.pos - h.pos).normalized() * push}; hit.merge(more)
 		if hurt_foe(w, e, dmg, hit): n += 1
+	for q in w.heroes: if q != h and q.ice > 0.0 and not q.held_by and _in_arc(h, q, radius, arc): thaw(w, q, h); n += 1
 	for o: Thing in w.room.things.duplicate():
-		if o.dead or o.held_by or o.air or not _in_arc(h, o, radius, arc): continue
+		if o.dead or o.held_by or o.air or o.data == &"home" or not _in_arc(h, o, radius, arc): continue
 		match o.kind:
 			&"pot": break_pot(w, o, h); n += 1
 			&"gong": ring(w, o); n += 1

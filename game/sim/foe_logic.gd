@@ -1,6 +1,6 @@
 class_name FoeLogic
 ## Every enemy telegraphs, commits, and leaves an opening.
-const STRIKE := {&"slime": 0.38, &"skeleton": 0.32, &"archer": 0.3, &"bat": 0.5, &"spitter": 0.3, &"boar": 1.5, &"bombug": 0.45}
+const STRIKE := {&"slime": 0.38, &"skeleton": 0.32, &"archer": 0.3, &"bat": 0.5, &"spitter": 0.3, &"boar": 1.5, &"bombug": 0.45, &"penguin": 1.7, &"snowling": 0.35, &"cogling": 1.5, &"kettle": 0.8}
 
 static func _target(w: World, e: Foe) -> Hero:
 	var best: Hero = null; var bs := 1e9
@@ -37,7 +37,13 @@ static func step(w: World, e: Foe, dt: float) -> void:
 		if e.t >= e.dur: e.enter(&"idle")
 		return
 	if e.kick.length() > 0.15:
-		w.move(e, e.kick * dt); e.kick *= exp(-8.0 * dt)
+		# On ice a shoved foe is a curling stone: it keeps going and takes others with it.
+		var slick := w.tile(e.pos) == World.ICE and not e.boss
+		w.move(e, e.kick * dt); e.kick *= exp(-(1.5 if slick else 8.0) * dt)
+		if slick and e.kick.length() > 4.0 and e.last_hit:
+			for o: Foe in w.foes.duplicate():
+				if o == e or not o.active() or o.held_by or o.air or o.pos.distance_to(e.pos) > o.r + e.r + 0.1 or o.kick.length() > 3.0: continue
+				w.emit(&"curl", o.pos); Combat.hurt_foe(w, o, 4.0, {by = e.last_hit, heavy = true, stun = 0.8, kick = (o.pos - e.pos).normalized() * e.kick.length()}); e.last_hit.stats.bowled += 1; e.kick *= 0.55
 		if not e.boss and e.kind != &"bat" and w.pit(w.tile(e.pos)):
 			w.emit(&"fall", e.pos)
 			if e.last_hit: e.last_hit.stats.bowled += 1
@@ -68,7 +74,7 @@ static func step(w: World, e: Foe, dt: float) -> void:
 	else: _roam(w, e, p, dt)
 
 static func _windup(_w: World, e: Foe, p: Hero, dt: float) -> void:
-	if e.kind == &"archer" and e.t < e.dur * 0.65: e.aim = lerp_angle(e.aim, (p.pos - e.pos).angle(), minf(1.0, dt * 7.0)); e.face = e.aim
+	if (e.kind == &"archer" or e.kind == &"snowling" or e.kind == &"penguin") and e.t < e.dur * 0.65: e.aim = lerp_angle(e.aim, (p.pos - e.pos).angle(), minf(1.0, dt * 7.0)); e.face = e.aim
 	if e.t >= e.dur: e.enter(&"attack", STRIKE[e.kind])
 
 static func _touch(w: World, e: Foe, reach: float, dmg: int, kick := 7.0) -> void:
@@ -85,10 +91,25 @@ static func _attack(w: World, e: Foe, p: Hero, dt: float) -> void:
 			if e.t < 0.2: for h in w.heroes: if h.targetable() and h.pos.distance_to(e.pos) < 1.6 and absf(angle_difference(e.aim, (h.pos - e.pos).angle())) < 1.0: Combat.hurt_hero(w, h, 1, e.pos)
 		&"archer":
 			if not e.did_hit: e.did_hit = true; w.shoot({kind = &"bone", pos = e.pos + d * 0.5, vel = d * 10.0, r = 0.2, dmg = 1, foe = true, life = 2.0}); w.emit(&"shoot", e.pos)
+		&"penguin":
+			# Toboggans along, bouncing off whatever it meets, and sits down dizzy at the end.
+			var s := d * 8.6 * dt
+			if w.move(e, Vector2(s.x, 0), true): d.x = -d.x; w.emit(&"bonk", e.pos)
+			if w.move(e, Vector2(0, s.y), true): d.y = -d.y; w.emit(&"bonk", e.pos)
+			e.aim = d.angle(); e.face = e.aim; _touch(w, e, 0.08, 1, 10.0)
+			if e.t >= e.dur: e.enter(&"stun", 1.5); e.cd = 1.2; return
+		&"snowling":
+			if not e.did_hit: e.did_hit = true; w.shoot({kind = &"snowball", pos = e.pos + d * 0.6, vel = d * 7.6, r = 0.3, dmg = 1, foe = true, life = 2.4}); w.emit(&"shoot", e.pos)
+		&"cogling":
+			# A spinning top that wanders after you, then runs down.
+			w.move(e, (p.pos - e.pos).normalized() * 3.7 * dt, true); _touch(w, e, 0.45, 1, 9.0)
+			if e.t >= e.dur: e.enter(&"stun", 1.7); e.cd = 1.2; return
+		&"kettle":
+			if not e.did_hit: e.did_hit = true; w.zone(&"steam", e.pos, 3.4, e.dur, 1, {a = e.aim}); w.emit(&"steam", e.pos)
 		&"spitter":
 			if not e.did_hit:
 				e.did_hit = true; w.emit(&"spit", e.pos)
-				for i in 2 + w.floor_n:
+				for i in mini(4, 2 + w.floor_n):
 					var at := p.pos + (Vector2.ZERO if i == 0 else Vector2(w.rng.randf_range(-1.6, 1.6), w.rng.randf_range(-1.6, 1.6)))
 					if not World.solid(w.tile(at)): w.zone(&"glob", at, 0.85, 0.95 + i * 0.12, 1, {from = e.pos})
 		&"boar":
@@ -115,6 +136,21 @@ static func _roam(w: World, e: Foe, p: Hero, dt: float) -> void:
 			if not strike and d > 0.9:
 				if fmod(e.t * 1.6 + e.wander, 1.0) < 0.55: _walk(w, e, w.steer(e.pos, p.id, p.pos), speed * 1.7, dt)
 				else: e.state = &"idle"
+		&"penguin":
+			strike = ready and d < 8.0 and w.line_clear(e.pos, p.pos)
+			if not strike: _walk(w, e, w.steer(e.pos, p.id, p.pos) if d > 3.0 else Vector2.from_angle(to + PI), speed, dt)
+		&"snowling":
+			strike = ready and d < 9.0 and w.line_clear(e.pos, p.pos, false)
+			if not strike:
+				if d < 3.0: _walk(w, e, Vector2.from_angle(to + PI), speed, dt)
+				elif d > 6.5 or not w.line_clear(e.pos, p.pos, false): _walk(w, e, w.steer(e.pos, p.id, p.pos), speed, dt)
+				else: e.face = to; e.state = &"idle"
+		&"cogling":
+			strike = ready and d < 3.2 and w.line_clear(e.pos, p.pos)
+			if not strike and d > 1.2: _walk(w, e, w.steer(e.pos, p.id, p.pos), speed, dt)
+		&"kettle":
+			strike = ready and d < 3.0
+			if not strike and d > 1.6: _walk(w, e, w.steer(e.pos, p.id, p.pos), speed, dt)
 		&"skeleton":
 			strike = ready and d < 1.55
 			if not strike:

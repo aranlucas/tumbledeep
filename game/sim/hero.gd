@@ -8,7 +8,7 @@ var stamina := 100.0
 var max_stamina := 100.0
 var winded := false
 var regen_wait := 0.0
-## normal, attack, skill, dodge, held, thrown, fall, hurt, ghost
+## normal, attack, skill, dodge, held, thrown, fall, hurt, iced, ghost
 var state := &"normal"
 var t := 0.0
 var dur := 0.0
@@ -24,6 +24,9 @@ var lift_cd := 0.0
 ## Seconds left inside the titan's mouth.
 var gulp := 0.0
 var gulper: Foe = null
+## Seconds left inside a block of ice. Mash out, or have a friend break it. An iced friend is the best thing in the game to throw.
+var ice := 0.0
+var quilt_floor := -1
 var ghost_cd := 0.0
 var buf := &""
 var buf_t := 0.0
