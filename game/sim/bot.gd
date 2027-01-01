@@ -307,7 +307,7 @@ static func next_door(w: World) -> StringName:
 	var seen := {w.room.id: true}; var q := [[w.room.id, &""]]
 	while not q.is_empty():
 		var c: Array = q.pop_front(); var rm := w.rooms[c[0]]
-		if c[1] and rm != w.room and (not rm.visited or not rm.cleared or rm.owes_key()): return c[1]
+		if c[1] and rm != w.room and (not rm.visited or not rm.cleared or rm.owes_key() or rm.things.any(func(o: Thing) -> bool: return o.kind == &"stairs")): return c[1]
 		for d in rm.doors:
 			if seen.has(d.to) or (d.locked and w.keys <= 0): continue
 			seen[d.to] = true; q.append([d.to, c[1] if c[1] else d.dir])
