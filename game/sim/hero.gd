@@ -8,7 +8,7 @@ var stamina := 100.0
 var max_stamina := 100.0
 var winded := false
 var regen_wait := 0.0
-## normal, attack, skill, dodge, held, thrown, fall, hurt, iced, ghost
+## normal, attack, skill, dodge, held, thrown, fall, hurt, iced, pinched, ghost
 var state := &"normal"
 var t := 0.0
 var dur := 0.0
@@ -26,6 +26,17 @@ var gulp := 0.0
 var gulper: Foe = null
 ## Seconds left inside a block of ice. Mash out, or have a friend break it. An iced friend is the best thing in the game to throw.
 var ice := 0.0
+## The crab holding this hero, how much longer, and how long until another may try.
+var pincher: Foe = null
+var pinch := 0.0
+var pinch_cd := 0.0
+## Seconds of a Bard's good cheer left: quicker feet, quicker hands, quicker breath.
+var pep := 0.0
+## Seconds until a Bard has tuned up for the next power chord.
+var chord_cd := 0.0
+var strikes := 0
+var cookie_cd := 0.0
+var whistle_cd := 0.0
 var quilt_floor := -1
 var ghost_cd := 0.0
 var buf := &""

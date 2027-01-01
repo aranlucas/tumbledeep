@@ -32,6 +32,8 @@ var _gem_pop := 0.0
 var _hurt := {}
 var _taken: Array[Rect2] = []
 var _floats: Array[Dictionary] = []
+## Set when a win opens up the next Trouble level, for the end screen.
+var unlocked := 0
 
 static func _load_font(path: String) -> FontFile:
 	var f: FontFile = (load(path) as FontFile).duplicate()
@@ -49,6 +51,8 @@ func notice(text: String, c := GOLD) -> void: _banner = {text = text, sub = "", 
 ## A word or number that pops out of the world.
 func pop(text: String, at: Vector2, c: Color, size_px: int, life: float) -> void:
 	if _floats.size() > 40: _floats.pop_front()
+	# The latest big news replaces any it would print over.
+	if size_px >= 16: _floats = _floats.filter(func(f: Dictionary) -> bool: return f.s < 16 or absf(f.at.y - at.y) > 26 or absf(f.at.x - at.x) > 110)
 	_floats.append({text = text, at = at, c = c, s = size_px, t = 0.0, l = life, dx = randf_range(-3, 3)})
 
 func _process(dt: float) -> void:
@@ -163,6 +167,8 @@ func _cards() -> void:
 				for j in 7: for a in (7 if fill == 2 else 4): if HEART[j][a] == "#": draw_rect(Rect2(q + Vector2(a, j), Vector2.ONE), red if j < 5 else Color("ae2334"))
 				draw_rect(Rect2(q + Vector2(1, 1), Vector2(1, 2)), Color("fdcbb0"))
 		_bar(Rect2(o + Vector2(29, 15), Vector2(76, 3)), h.stamina / h.max_stamina, Color("fb6b1d") if h.winded else Color("91db69"))
+		# How far along a Bard is with tuning up.
+		if h.chord_cd > 0.0 and h.kind == &"bard": draw_rect(Rect2(o + Vector2(29, 18), Vector2(roundf(76 * (1.0 - h.chord_cd / HeroLogic.CHORD)), 1)), Color("f04f78"))
 		if h.relics.is_empty(): _text(GameData.HEROES[h.kind].name + ("  cpu" if h.bot else ""), o + Vector2(28, 24), 0, GREY)
 		for i in h.relics.size(): draw_rect(Rect2(o + Vector2(28 + i * 7, 20), Vector2(5, 5)), GameData.RELICS[h.relics[i]].color); draw_rect(Rect2(o + Vector2(28 + i * 7, 20), Vector2(2, 1)), PAPER)
 
@@ -227,14 +233,17 @@ func _over_heads() -> void:
 		if h.prompt == "Lift friend" and w.scene != &"town" and h.stats.friends > 2: continue
 		var label := h.prompt
 		var info := HeroLogic.grab_target(w, h) if h.alive() and h.state == &"normal" and not h.carry else {}
-		if label.begins_with("Locked") or "relic" in label or label.begins_with("Needs"): _text(label, at + Vector2(0, -12), 0, PAPER, 0.5, true); continue
+		if label.begins_with("Locked") or "relic" in label or label.begins_with("Needs") or label.begins_with("Win a") or label.begins_with("Waiting") or label.begins_with("A tie") or label.begins_with("Relics"): _text(label, at + Vector2(0, -12), 0, PAPER, 0.5, true); continue
 		_prompt(h.slot, at + Vector2(0, -14), [[&"grab" if h.alive() else &"attack", label]])
 		if not info.is_empty() and info.ent is Thing:
 			var o: Thing = info.ent
 			if o.kind == &"pedestal": var r: Dictionary = GameData.RELICS[o.data]; _tip(o.pos, r.name, r.text, r.color)
+			if o.kind == &"board" and info.act == &"use": var next: Dictionary = GameData.TROUBLE[w.trouble()]; _tip(o.pos, next.name, next.text, Color("fbb954"), GameData.trouble_sum(w.trouble()))
 			if o.kind == &"stand" and info.act == &"use": _tip(o.pos, GameData.HEROES[o.data].name, GameData.HEROES[o.data].blurb, MILK)
+	_signs()
 	if w.scene == &"town":
 		for o in w.room.things:
+			if o.kind == &"board" and w.trouble() and not w.heroes.any(func(q: Hero) -> bool: return not q.bot and q.pos.distance_to(o.pos) < 2.2): _text("Trouble %d" % w.trouble(), screen(o.pos, 2.1), 0, Color("fbb954"), 0.5, true)
 			if o.kind != &"plot": continue
 			var lv := w.level(o.data); var b: Dictionary = GameData.BUILDINGS[o.data]; var p := screen(o.pos + Vector2(0, 1.35), 0)
 			_text(b.name, p + Vector2(0, 3), 0, GOLD if lv else PAPER, 0.5, true)
@@ -245,13 +254,29 @@ func _over_heads() -> void:
 			_text("%d/%d" % [o.n, b.costs[lv]], p + Vector2(0, 27), 0, PAPER, 0.5, true)
 		_text("The Deep", screen(Vector2(11, 0.6), 1.7), 0, GOLD, 0.5, true)
 	if w.door_t > 0.0 and w.living().size() > 1:
-		var at2 := screen(World.DOOR_AT[w.door_dir] if w.door_dir else Vector2(11, 2.0 if w.scene == &"town" else 3.6), 1.9)
+		var at2 := screen(World.DOOR_AT[w.door_dir] if w.door_dir else _way_out(), 1.9)
 		_text("Leaving" + ".".repeat(1 + int(t * 4) % 3), at2.clamp(Vector2(50, 56), Vector2(590, 330)), 8, GOLD, 0.5, true)
 
-func _tip(p: Vector2, head: String, body: String, c: Color) -> void:
-	var n := maxi(_wide(body, 0), _wide(head, 8)) + 14; var at := screen(p, 0) + Vector2(0, 14)
-	at.x = clampf(at.x, n / 2.0 + 4, W - 4 - n / 2.0); at.y = minf(at.y, H - 34)
-	_panel(Rect2(at - Vector2(n / 2.0, 0), Vector2(n, 28)), c)
+func _way_out() -> Vector2:
+	for o in w.room.things: if o.kind == &"stairs" and w.door_for == StringName("stairs%d" % o.n): return o.pos
+	return Vector2(11, 2)
+
+## Where the road forks, each way down says where it goes and what to expect.
+func _signs() -> void:
+	var ways := w.room.things.filter(func(o: Thing) -> bool: return o.kind == &"stairs" and o.data == &"next")
+	if ways.size() < 2 or w.scene != &"dungeon": return
+	for o: Thing in ways:
+		var f: Dictionary = GameData.FLOORS[o.n]; var n := maxi(_wide(f.name, 8), _wide(f.hint, 0)) + 14; var p := screen(o.pos, 0) + Vector2(0, 32)
+		var votes := w.voters(o)
+		_panel(Rect2(p - Vector2(n / 2.0, 0), Vector2(n, 26)), GOLD if not votes.is_empty() else STONE)
+		_text(f.name, p + Vector2(0, 13), 8, GOLD, 0.5); _text(f.hint, p + Vector2(0, 21), 0, MILK, 0.5)
+		for i in votes.size(): draw_rect(Rect2(p + Vector2((i - votes.size() / 2.0) * 9, 28), Vector2(7, 5)), INK); draw_rect(Rect2(p + Vector2((i - votes.size() / 2.0) * 9 + 1, 29), Vector2(5, 3)), GameData.PLAYER_COLORS[votes[i].slot])
+
+func _tip(p: Vector2, head: String, body: String, c: Color, more := "") -> void:
+	var n := maxi(maxi(_wide(body, 0), _wide(more, 0)), _wide(head, 8)) + 14; var at := screen(p, 0) + Vector2(0, 14)
+	at.x = clampf(at.x, n / 2.0 + 4, W - 4 - n / 2.0); at.y = minf(at.y, H - (43 if more else 34))
+	_panel(Rect2(at - Vector2(n / 2.0, 0), Vector2(n, 37 if more else 28)), c)
+	if more: _text(more, at + Vector2(0, 32), 0, GREY, 0.5)
 	_text(head, at + Vector2(0, 14), 8, c, 0.5); _text(body, at + Vector2(0, 23), 0, MILK, 0.5)
 
 func _map() -> void:
@@ -365,6 +390,8 @@ func _end() -> void:
 		_text(aw[h.slot][1], r.position + Vector2(71, 68), 0, PAPER, 0.5)
 		_text("%d foes  %d damage" % [h.stats.kills, int(h.stats.damage)], r.position + Vector2(71, 83), 0, GREY, 0.5)
 		_text("%d rescues  %d throws" % [h.stats.revives, h.stats.friends], r.position + Vector2(71, 93), 0, GREY, 0.5)
+	if win and unlocked: _text("Trouble %d unlocked: %s. Find it on the village noticeboard." % [unlocked, GameData.TROUBLE[unlocked].name], Vector2(320, 256), 0, Color("fbb954"), 0.5)
+	elif w.trouble(): _text("Trouble %d: %s" % [w.trouble(), GameData.TROUBLE[w.trouble()].name], Vector2(320, 256), 0, Color("fbb954"), 0.5)
 	if w.scene_t > 3.0 and int(t * 2.2) % 3: _text("ATTACK: go home and spend it", Vector2(320, 276), 8, GOLD, 0.5)
 
 func _menu() -> void:

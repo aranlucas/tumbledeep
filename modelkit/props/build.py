@@ -122,6 +122,8 @@ def leafpaint(r):
 
 
 leaves = [leafpaint(r) for r in [(29, 30, 31, 32, 33), (35, 29, 30, 31, 32), (54, 55, 56, 57, 63)]]
+roofs["tavern"] = (49, 50, 51, 52)
+tiles["tavern"] = tile(roofs["tavern"])
 atlas = bpy.data.images.new("Enamel", width=N, height=N, alpha=False)
 
 rgb = [tuple(i / 255 for i in bytes.fromhex(h)) + (1.0,) for h in palette]
@@ -351,7 +353,11 @@ def badge(k, x, y, z, scale=1):
     for i, (r, c) in enumerate([(12, 10), (11, 18), (9, 0)]):
         pts = [(sin(a * tau / 12) * r, cos(a * tau / 12) * r) for a in range(12)]
         poly(c, pts, i, 1.2)
-    if k == "clinic":
+    if k == "tavern":
+        poly(23, [(-7, -4), (-5, 1), (-1, 2), (5, 8), (7, 6), (1, 0), (1, -4), (-3, -7)], 3, 2)
+        box(10, -3, -2, 5, 3, 3, 2)
+        box(22, 5, 6, 4, 4, 4, 2)
+    elif k == "clinic":
         box(15, 0, 0, 3, 13, 5, 2)
         box(15, 0, 0, 3, 5, 13, 2)
         box(62, -1, 4, 4, 2, 4, 1)
@@ -479,7 +485,23 @@ def building(k, lv):
                 box(20, a, 29, d + 2, 15, 4, 5, 22)
                 lantern(x + s * (w / 2 - 2), 21, d + 5, 3)
     roof(k, x, ridge, w + 8, d + 2, 11 + lv)
-    if k == "smithy":
+    if k == "tavern":
+        for side in [-1] if lv == 1 else S:
+            turn(
+                side * (w / 2 - 1),
+                0,
+                d + 6,
+                [(0, 5, 10), (3, 6, 45), (9, 6, [20, 21]), (11, 6, 45), (12, 5, 23), (12, 4, 21)],
+                10,
+            )
+        if lv >= 2:
+            chimney(-w * 0.32, ridge + 9, -6)
+            for i in range(lv): jewel(7 if i==0 else 8,-w*.32-i*2,ridge+16+i*5,-6-i*2,3+i,7)
+        if lv == 3:
+            for j in range(3):
+                lantern(17 + j * 7, ridge + 7 - j % 2 * 3, 8, 3)
+            box(20, 24, ridge + 13, 8, 23, 2, 3, 23)
+    elif k == "smithy":
         chimney(-w * 0.31, ridge + 7, -6)
         if lv >= 2:
             box(1, w * 0.32, 9, d + 7, 8, 14, 8, 6)
@@ -1435,6 +1457,322 @@ box(10, 0, 11, 2, 2, 2, 1)
 for z, r, c in [(0, 6, 20), (1, 5.5, 18), (2, 4, 21), (3, 3, 17)]:
     poly(c, [(r * cos(a * tau / 10), r * sin(a * tau / 10) - 6) for a in range(10)], z, 1.5)
 box(28, -3, -4, 4, 3, 2, 1)
+
+
+# Branches and broken spars are tapered six-sided beams, joined in world coordinates.
+def limb(a, b, r, t, c):
+    global tr
+    v = Vector(b) - Vector(a)
+    tr = Matrix.Translation(a) @ Vector((0, 1, 0)).rotation_difference(v).to_matrix().to_4x4()
+    turn(0, 0, 0, [(0, r, c[0] if isinstance(c, list) else c), (v.length, t, c)], 6)
+    at()
+
+
+def sprout(path, width, colors):
+    for a, b in zip(path, path[1:]):
+        limb(a, b, width, width * 0.82, colors)
+        width *= 0.82
+
+
+start("coralfan")
+for s in S:
+    for j in range(3):
+        x = s * (5 + 7 * j)
+        p = (x, 22 - 3 * j, 2 * j - 3)
+        sprout([(0, 0, 0), (s * 4, 10, 0), p, (x + s * 2, 36 - 4 * j, 2 * j - 3)], 4.5, [59, 60, 57, 60])
+        sprout(
+            [p, (x + s * 6, 26 - 3 * j, 2 * j - 4), (x + s * 6, 31 - 3 * j, 2 * j - 4)], 2.6, [15, 13, 61]
+        )
+        jewel(62, x + s * 2, 36 - 4 * j, 2 * j - 3, 2.4, 5)
+sprout([(0, 0, 0), (-1, 17, 6), (3, 28, 7)], 4, [12, 13, 61])
+jewel(63, 3, 28, 7, 3, 5)
+
+start("coraltube")
+for i, (x, z, h, r) in enumerate([(-9, -1, 23, 6), (2, -6, 32, 7), (10, 3, 19, 6), (-2, 6, 14, 6)]):
+    at(x, 0, z, rz=-x * 0.021)
+    turn(
+        0,
+        0,
+        0,
+        [
+            (0, r, 19),
+            (h - 6, r * 0.8, [11, 12, 13]),
+            (h - 3, r, 16),
+            (h, r, 13),
+            (h, r - 2, 23),
+            (h - 1, r - 2, 11),
+            (h - 3, r - 2, 19),
+        ],
+        9,
+    )
+    for j in range(2):
+        box(62, -2 + j * 3, h * 0.42 + j * 5, r * 0.8, 2, 3, 2)
+
+start("palm")
+for i in range(8):
+    at(-5 + 8 * sin(i * 0.27), i * 6, 0, rz=-0.12)
+    turn(0, 0, 0, [(0, 4.2, 10), (4, 5, [20, 21, 22]), (6, 4, 23)], 7)
+for i in range(9):
+    at(2, 47, 0, ry=tau * i / 9, size=1 if i % 2 else 0.85)
+    for s in S:
+        for j, (z, y, w, z2, y2, w2) in enumerate(
+            [(0, 0, 1, 10, 7, 6), (10, 7, 6, 18, 6, 6), (18, 6, 6, 25, 1, 4), (25, 1, 4, 29, -6, 0)]
+        ):
+            a = [(0, y, z), (s * w, y - 3, z + 2), (s * w2, y2 - 4, z2 - 1), (0, y2, z2)]
+            face(([32, 31, 31, 30] if s < 0 else [31, 30, 30, 29])[j], a[::-s])
+            face(29, a[::s])
+    box(32, 0, 7, 13, 2, 2, 8)
+at()
+for x, y, z in [(-3, 43, 12), (5, 44, 12), (2, 39, 14)]:
+    jewel(21, x, y, z, 4.5, 9)
+
+start("shipwreck")
+for i in range(4):
+    w = 17 + 2 * i
+    for s in S:
+        box(20, -3, 3 + i * 4, s * (7 + i), w * 2, 4, 3, 22, grain)
+        at(-3 + w * s, 3 + i * 4, 0, ry=s * 0.6)
+        box(20, 0, 0, 0, 4, 4, 14 + i * 2, 22, grain)
+        at()
+box(grain, 0, 8, 0, 36, 3, 16)
+for x in [-20, -11, 0, 11]:
+    box(10, x, 10, 11, 3, 18, 3, 23)
+    jewel(18, x, 14, 13, 1.8, 4)
+at(-4, 9, 0, rz=-0.21)
+box(20, 0, 25, 0, 5, 52, 5, 23, 21)
+box(20, 0, 35, 0, 39, 4, 4, 22, grain)
+for i in range(5):
+    x = (i - 2) * 6
+    h = [13, 22, 13, 7, 19][i]
+    box(8, x, 33 - h * 0.5, 3, 6, h, 2, None, 14 if i % 2 else 8)
+poly(14, [(2, 51), (22, 48), (14, 43), (18, 39), (2, 40)], 1, 3, 19)
+box(18, 0, 52, 0, 6, 4, 6, 23)
+box(18, 9, 46, 3, 4, 5, 2)
+at()
+for x in [-15, 14]:
+    limb((x, 7, 0), (4, 45, 0), 1.3, 1.3, 23)
+
+start("shell")
+at(0, 5, 0, -1.18)
+poly(56, [(-3, -7), (-9, 1), (-7, 6), (0, 9), (7, 6), (9, 1), (3, -7)], 0, 4, 55)
+for j in range(-2, 3):
+    at(0, 4, 5, -1.18)
+    tr = tr @ Matrix.Rotation(j * 0.39, 4, "Z")
+    poly(63 if j % 2 else 62, [(-1, 0), (-2, 11), (0, 14), (2, 11), (1, 0)], 3, 2, 57)
+start("starfish")
+at(0, 2, 0, -pi / 2)
+poly(12, [(sin(i * tau / 10) * r, cos(i * tau / 10) * r) for i, r in enumerate([11, 5] * 5)], 0, 3, 11)
+for j in range(5):
+    box(23, 4 * sin(j * tau / 5), 4 * cos(j * tau / 5), 2, 2, 2, 2)
+start("driftwood")
+sprout([(-12, 3, 4), (-2, 3, 1), (10, 4, -4)], 4, [3, 4, 63])
+sprout([(-2, 3, 1), (-2, 5, -6), (2, 6, -9)], 2.5, 4)
+limb((4, 4, -1), (9, 6, 5), 2, 1, 63)
+
+start("bubble")
+turn(0, 0, 0, [(-7, 3, 45), (-4, 6, 46), (1, 8, 47), (5, 6, 43), (7, 3, 48)], 12)
+at(0, 0, 0, -0.96)
+for z, r, c in [(6, 7, 43), (7, 6, 47)]:
+    poly(c, [(r * sin(i * tau / 12), r * cos(i * tau / 12)) for i in range(12)], z, 1.2)
+box(9, -3, 4, 8, 4, 2, 2)
+box(9, -5, 2, 8, 2, 3, 2)
+box(53, 3, -4, 8, 4, 2, 2)
+
+start("deadtree")
+bark = [49, 50, 2, 49]
+sprout([(0, 0, 0), (-5, 19, 0), (2, 32, 1), (-3, 45, 0), (1, 58, 0)], 7, bark)
+for s in S:
+    for z in [-1, 1]:
+        limb((0, 9, 0), (s * 12, 1, z * 9), 5, 1, bark)
+    y = 29 + s * 5
+    sprout([(0, y - 9, 0), (s * 15, y, 1), (s * 19, y + 13, 0), (s * 26, y + 21, 0)], 4.5, bark)
+    sprout([(s * 15, y, 1), (s * 25, y + 4, 5), (s * 29, y + 10, 5)], 3, bark)
+    limb((s * 19, y + 13, 0), (s * 16, y + 23, -3), 2.8, 1, bark)
+sprout([(-3, 44, 0), (-10, 51, -3), (-11, 61, -5)], 3, bark)
+limb((0, 55, 0), (9, 64, 0), 3, 1, bark)
+sprout([(-3, 17, 1), (3, 23, 9), (6, 34, 14)], 3, bark)
+for s in S:
+    jewel(18, -4 + s * 2, 20, 5, 1.6, 5)
+
+start("gravestone")
+box(44, 0, 3, 0, 24, 6, 13, 6)
+at(0, 3, 0, -0.33)
+poly(6, [(-9, 0), (-9, 20), (-6, 25), (0, 27), (6, 25), (9, 20), (9, 0)], 0, 7, 45)
+box(44, 0, 15, 4, 3, 15, 2)
+box(44, 0, 18, 4, 12, 3, 2)
+box(7, -2, 16, 4, 1, 12, 1)
+box(2, 0, 4, 4, 11, 2, 2)
+
+start("ironfence")
+for i in range(-3, 4):
+    h = 31 if abs(i) == 3 else 24 - abs(i) * 2
+    box(44, i * 7, h / 2, 0, 3, h, 4, 6, 45)
+    turn(i*7,h,0,[(-3,2,44),(0,3.3,18 if abs(i)==3 else 6),(9,.3,23 if abs(i)==3 else 7)],5)
+for y in [5, 17]:
+    box(1, 0, y, 1, 45, 2, 3, 6)
+for s in S:
+    box(1, 21 * s, 4, 0, 7, 8, 8, 6)
+
+start("bookcase")
+at(0, 3, 0, -0.23, 0, -0.12)
+box(10, 0, 27, 0, 35, 55, 9)
+for s in S:
+    box(20, 17 * s, 27, 5, 4, 56, 10, 22, planks)
+for j in range(4):
+    box(20, 0, 14 * j, 6, 38, 3, 12, 22, grain)
+    for i in range(6):
+        x = i * 5 - 12.5
+        h = 8 + (i * 5 + j) % 4
+        box([50, 39, 14, 45, 21, 55][(i + j * 2) % 6], x, 14 * j + 2 + h / 2, 7, 4.6, h, 7, 63)
+        box(23, x, 14 * j + 4, 11, 4, 1.5, 1)
+box(20, 0, 56, 4, 41, 5, 16, grain)
+for s in S: box(18,s*15,59,4,3,2,16,23)
+jewel(18, 0, 57, 13, 4, 7)
+
+start("candles")
+disc(20, 0, 1, 0, 10, 2, 10, 49)
+for x, h, z in [(-5, 12, 1), (1, 19, -3), (5, 9, 4)]:
+    disc(63, x, h / 2 + 2, z, 2.5, h, 8, 9)
+    box(9, x - 1, h, z + 2, 2, 5, 2)
+    jewel(17, x, h + 5, z, 2.6, 8)
+    jewel(28, x, h + 6, z + 1, 1.7, 5)
+start("rugcorner")
+box(49, 0, 0.5, 0, 24, 1, 24, 58)
+for s in S:
+    box(23, 0, 1, s * 9, 22, 0.5, 2)
+    box(23, s * 9, 1, 0, 2, 0.5, 20)
+    for i in range(-3, 4):
+        box(22, i * 3, 0.5, s * 13, 2, 1, 3)
+at(ry=0.785)
+box(60, 0, 1, 0, 10, 1, 10, 55)
+box(18, 0, 1.6, 0, 5, 0.5, 5, 23)
+start("bookpile")
+for i, c in enumerate([14, 40, 50]):
+    at(0, 2.6 + i * 5, 0, ry=[-0.19, 0.22, -0.38][i])
+    box(63, 0, 0, 0, 15, 4, 11)
+    for s in S:
+        box(c, 0, 2 * s, 0, 16, 1, 12)
+    box(c, -7, 0, 0, 3, 5, 12)
+    box(23, 2, 2.6, 0, 6, 1, 4)
+
+
+def looking_glass(gem_color):
+    for z, r, c in [(0, 15, 10), (1, 14, 18), (2, 12, 23), (3, 11, 45), (4, 10, 47), (5, 9, 48)]:
+        poly(c, [(r * cos(i * tau / 20), 1.28 * r * sin(i * tau / 20)) for i in range(20)], z, 1.3, 20)
+    poly(9, [(-8, -2), (-8, 2), (-2, 9), (2, 9)], 6, 1)
+    poly(8, [(0, -9), (8, 1), (8, -2), (3, -9)], 6, 1)
+    for s in S:
+        for x in (-1, 1):
+            jewel(23, x * 11, s * 9, 3, 2.5, 5)
+        poly(20, [(-6, s * 15), (0, s * 21), (6, s * 15), (0, s * 9)], 4, 3)
+        poly(gem_color, [(-5, s * 15), (0, s * 20), (5, s * 15), (0, s * 10)], 6, 3)
+        box(9, -1, s * 15 + 1, 8, 2, 2, 1)
+        box(gem_color, s * 13, 0, 4, 4, 6, 3)
+
+
+for k, color in [("mirror_a", 60), ("mirror_b", 42)]:
+    start(k)
+    at(0, 1, 0, -pi / 2)
+    tr = tr @ Matrix.Scale(0.48, 4, (0, 0, 1))
+    looking_glass(color)
+
+start("shard")
+at(rx=-pi / 2, ry=pi)
+poly(47, [(-4, -6), (3, -9), (4, 0), (0, 11)], 0, 3, 46)
+poly(43, [(-4, -6), (0, 11), (0, -4)], 2, 1)
+box(9, -1, 0, 3, 2, 5, 1)
+
+start("noticeboard")
+for s in S:
+    box(10, 14 * s, 16, 0, 5, 32, 5, 23, planks)
+at(0, 28, 0, -0.8)
+box(10, 0, 0, 0, 40, 24, 4, None, grain)
+for s in S:
+    box(20, 0, 11 * s, 0, 43, 3, 7, 22)
+for x, h in [(-13, 13), (13, 15), (0, 20)]:
+    box(4, x, 0, 3, 10 if x else 17, h, 1, None, 63 if x else 8)
+    if x:
+        for y in [-3, 1]:
+            box(3, x, y, 4, 6, 2, 1)
+    box(14, x, h / 2 - 2, 4, 3, 3, 2)
+for s in S:
+    poly(1, [(-6 * s, -9), (-7 * s, -7), (6 * s, -3), (7 * s, -5)], 4, 1)
+box(1, 0, 3, 5, 11, 7, 2)
+box(1, 0, -1, 5, 6, 3, 2)
+for s in S:
+    box(8, s * 2.5, 3, 6, 3, 3, 1)
+
+start("signpost")
+box(20, 0, 12, 0, 4, 24, 4, 23, planks)
+at(0, 22, 0, -0.88)
+poly(21, [(-12, -5), (4, -5), (4, -8), (14, 0), (4, 8), (4, 5), (-12, 5)], 0, 4, 10)
+poly(28, [(-6, -1), (3, -1), (3, -4), (9, 0), (3, 4), (3, 1), (-6, 1)], 3, 1)
+box(10, -9, 0, 3, 2, 2, 1)
+
+start("note")
+at(rx=-1.4)
+for z, c, r in [(0, 50, 5), (1, 53, 4)]:
+    poly(c, [(-2 + r * cos(i * tau / 10), -4 + r * 0.8 * sin(i * tau / 10)) for i in range(10)], z, 2)
+poly(52, [(0, -4), (0, 10), (8, 7), (8, 2), (3, 5), (3, -4)], 1, 3, 50)
+box(9, -4, -3, 3, 3, 2, 1)
+
+start("relic_anchor")
+poly(
+    7,
+    [
+        (-10, 0),
+        (-5, -2),
+        (-7, -3),
+        (-2, -6),
+        (-2, 7),
+        (2, 7),
+        (2, -6),
+        (7, -3),
+        (5, -2),
+        (10, 0),
+        (9, -6),
+        (7, -5),
+        (0, -10),
+        (-7, -5),
+        (-9, -6),
+    ],
+    0,
+    4,
+    45,
+)
+box(18, 0, 3, 0, 13, 3, 5)
+box(8, 0, 8, 0, 7, 5, 4)
+box(44, 0, 8, 2, 3, 2, 2)
+start("relic_lantern")
+box(20, 0, 7, 0, 8, 6, 3)
+box(44, 0, 7, 2, 4, 3, 1)
+box(17, 0, -1, 0, 12, 12, 7, None, 28)
+for s in S:
+    box(20, s * 5, -1, 0, 2, 12, 8, None, 18)
+    box(10, 0, -1 + 6 * s, 0, 15, 3, 9, None, 21)
+jewel(9, 0, -2, 4, 3, 7)
+start("relic_cookie")
+for z, c, r in [(0, 20, 9), (2, 22, 8)]:
+    poly(c, [(r * cos(i * tau / 12), r * sin(i * tau / 12)) for i in range(12)], z, 3, 21)
+for x, y in [(-4, 3), (2, 5), (4, -2), (-2, -4), (-1, 0)]:
+    box(10, x, y, 4, 3, 3, 1)
+start("relic_mirror")
+box(18, 0, -5, 0, 4, 12, 4)
+at(0, 3, 0, size=0.45)
+looking_glass(60)
+start("relic_whistle")
+poly(18, [(-9, 2), (-4, 6), (2, 4), (10, 6), (10, 1), (3, -1), (1, -6), (-6, -6), (-9, -3)], 0, 6, 20)
+box(20, -3, 0, 3, 8, 7, 1)
+box(23, -3, 0, 4, 5, 5, 2)
+box(1, 4, 3, 3, 3, 3, 2)
+start("relic_snowglobe")
+for z, r, c in [(0, 9, 46), (1, 8, 43), (2, 7, 47)]:
+    poly(c, [(r * cos(i * tau / 12), 1 + r * sin(i * tau / 12)) for i in range(12)], z, 2, 45)
+poly(29, [(-5, -4), (0, 6), (5, -4)], 4, 1)
+box(9, 0, -4, 5, 12, 3, 2)
+box(9, -4, 5, 4, 3, 2, 1)
+box(9, 4, 2, 4, 2, 2, 1)
+box(20, 0, -8, 0, 16, 5, 9, None, 18)
 
 flush()
 bpy.ops.export_scene.gltf(

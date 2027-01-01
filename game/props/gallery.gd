@@ -1,6 +1,51 @@
 extends Node3D
 const Prop = preload("res://props/prop_model.gd")
 const GROUPS = {
+	"grotto":
+	[
+		"coralfan",
+		"coraltube",
+		"palm",
+		"shipwreck",
+		"coralfan:large",
+		"coraltube:large",
+		"palm:large",
+		"shipwreck:large",
+		"shell",
+		"starfish",
+		"driftwood",
+		"bubble"
+	],
+	"manor":
+	[
+		"deadtree",
+		"gravestone",
+		"ironfence",
+		"bookcase",
+		"deadtree:large",
+		"gravestone:large",
+		"ironfence:large",
+		"bookcase:large",
+		"candles",
+		"rugcorner",
+		"bookpile",
+		"shard"
+	],
+	"crossroads":
+	[
+		"mirror_a",
+		"mirror_b",
+		"noticeboard",
+		"signpost",
+		"note",
+		"relic_anchor",
+		"relic_lantern",
+		"relic_cookie",
+		"relic_mirror",
+		"relic_whistle",
+		"relic_snowglobe",
+		"tavern3"
+	],
 	"larder":
 	[
 		"snowpine",
@@ -93,7 +138,7 @@ const GROUPS = {
 		"bones",
 		"crystal"
 	],
-	"village": ["smithy", "clinic", "dojo", "tailor", "garden"],
+	"village": ["smithy", "clinic", "dojo", "tailor", "garden", "tavern"],
 	"doors": ["gate", "gate_boss", "gate_side", "gate_boss_side", "doorframe", "doorframe_side"],
 	"nature":
 	[
@@ -186,7 +231,10 @@ func show_group(group):
 	var entries = GROUPS[group]
 	var cols = {
 		"dungeon": 6,
-		"village": 5,
+		"village": 6,
+		"grotto": 4,
+		"manor": 4,
+		"crossroads": 4,
 		"treasures": 5,
 		"nature": 5,
 		"doors": 3,
@@ -214,8 +262,8 @@ func show_group(group):
 		var y = (floorf(i / float(cols)) + .5) / rows
 		if state == "large":
 			prop.scale = Vector3.ONE * 2
-		var baseline = 14 if group == "village" and i >= 5 else 10
-		if group in ["clockwork", "larder"]:
+		var baseline = 14 if group == "village" and i >= 6 else 10
+		if group in ["clockwork", "larder", "manor", "grotto"]:
 			baseline = round(prop.height * prop.scale.y * 6.88)
 		if capture:
 			print(kind, " height ", prop.height)

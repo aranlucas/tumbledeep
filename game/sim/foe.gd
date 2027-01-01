@@ -21,6 +21,14 @@ var think := 0.0
 var wander := 0.0
 var n := 0
 var raged := false
+## A golden champion: bigger, tougher, richer.
+var champ := false
+## Bashful ghosts stay hidden a little after the last look.
+var shy := 0.0
+## They can only stand so much hiding: for this long they forget to be shy.
+var bold := 0.0
+## Came out of a mirror in the middle of a lunge, and has to take aim again. Once per lunge.
+var glass := false
 ## A clockwork twin that has stopped and waits to be rewound.
 var down := false
 var goal := Vector2.ZERO

@@ -5,7 +5,10 @@ const GROUPS = {
 	"village": ["builder", "smith", "healer", "monk", "tailor", "ghost", "skull"],
 	"bosses": ["slimeking", "morel", "titan"],
 	"new_foes": ["penguin", "snowling", "cogling", "kettle"],
-	"new_bosses": ["yeti", "tick", "tock"]
+	"new_bosses": ["yeti", "tick", "tock"],
+	"crossroads_heroes": ["bard", "bard", "bard", "bard"],
+	"crossroads_foes": ["barkeep", "crab", "puffer", "boo", "candle"],
+	"crossroads_bosses": ["hermit", "countess"]
 }
 const POSES = ["idle", "move", "windup", "attack", "windup2", "attack2", "skill", "stun"]
 var actors = []
@@ -62,6 +65,8 @@ func _ready():
 	capture = "--capture" in OS.get_cmdline_user_args()
 	stress = "--stress" in OS.get_cmdline_user_args()
 	for group in GROUPS:
+		if "--crossroads" in OS.get_cmdline_user_args() and not group.begins_with("crossroads_"):
+			continue
 		if "--new" in OS.get_cmdline_user_args() and not group.begins_with("new_"):
 			continue
 		for offset in [0, 4, 8, 12] if group.ends_with("bosses") else [0, 1]:
@@ -90,7 +95,7 @@ func populate(group, poses, offset):
 	for i in rows.size():
 		for j in cols:
 			var actor = CharacterModel.create(
-				rows[i], GameData.PLAYER_COLORS[i] if group == "heroes" else Color.WHITE
+				rows[i], GameData.PLAYER_COLORS[i] if group.ends_with("heroes") else Color.WHITE
 			)
 			add_child(actor)
 			var idx = j + offset
@@ -103,17 +108,21 @@ func populate(group, poses, offset):
 					else (idx % 8) * PI / 4 + (PI / 8 if idx >= 8 else 0.)
 				)
 			)
-			var py = (i + .5) * 360 / rows.size() + actor.height * 7 - (8 if rows[i] in ["titan", "tock"] else 0)
+			var py = (
+				(i + .5) * 360 / rows.size()
+				+ actor.height * 7
+				- (8 if rows[i] in ["titan", "tock", "candle"] else 0)
+			)
 			actor.position = Vector3(((j + .5) * 640 / cols - 320) / 24, 0, (roundf(py) - 180) / 19.65965)
 			var state = POSES[idx] if poses else "idle"
 			var t = .89 if state.begins_with("wind") else .28
 			if group == "new_foes" and poses:
 				state = ["idle", "move", "windup", "attack", "attack", "attack", "held", "stun"][j]
 				t = [.0, .25, .91, .12, .49, .88, .0, .0][j]
-			if group == "heroes" and poses:
+			if group.ends_with("heroes") and poses:
 				state = ["move", "attack", "attack", "attack", "skill", "held", "idle", "stun"][j]
 				t = [.2, .17, .36, .53, .33, .28, .3, .3][j]
-			var carry = group == "heroes" and poses and idx == 6
+			var carry = group.ends_with("heroes") and poses and idx == 6
 			actors.append([actor, state, t, idx, carry])
 			actor.pose(state, t, 1, clampi(idx - 1, 0, 2), carry, 1. / 15)
 

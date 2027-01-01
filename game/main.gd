@@ -37,6 +37,7 @@ func _load() -> Dictionary:
 	if args.has("bots") or args.has("fresh") or not FileAccess.file_exists(SAVE):
 		if args.has("gems"): fresh.gems = int(args.gems)
 		if args.has("levels"): for k: String in fresh.levels: fresh.levels[k] = int(args.levels)
+		if args.has("trouble"): fresh.trouble = int(args.trouble); fresh.peak = fresh.trouble
 		return fresh
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if d is Dictionary:
@@ -72,7 +73,7 @@ func join(device: int) -> void:
 func add_bot(skill := 0.55) -> void:
 	var s := _free_slot()
 	if s < 0: return
-	w.add_hero(s, GameData.HERO_ORDER[s % (4 if w.level(&"tailor") else 3)], true); bots[s] = Bot.new(s, skill)
+	w.add_hero(s, [&"knight", &"ranger", &"mage", &"reaper" if w.level(&"tailor") else &"bard" if w.level(&"tavern") else &"knight"][s], true); bots[s] = Bot.new(s, skill)
 
 func remove_bot(s: int) -> void: bots.erase(s); w.remove_hero(s)
 
@@ -151,15 +152,16 @@ func _physics_process(dt: float) -> void:
 
 func _notice(e: Dictionary) -> void:
 	match e.type:
-		&"floor": hud.banner("Floor %d" % (e.n + 1), e.s)
+		&"floor": hud.unlocked = 0; hud.banner("Floor %d" % (e.n + 1), e.s + ("  -  Trouble %d" % w.trouble() if w.trouble() else ""))
 		&"boss": hud.banner(e.s, "", Color("ff6a6a"))
 		&"clear": 
 			if w.room.type != &"boss": hud.notice("Room clear!", Color("a8f59a"))
-			else: hud.banner("Victory!", "Take one relic each" if w.floor_n < GameData.FLOORS.size() - 1 else "", Color("a8f59a"))
-		&"bossdead": _slow = 1.1; if w.floor_n == GameData.FLOORS.size() - 1: sound.play(&"win")
+			else: hud.banner("Victory!", "Take one relic each" if not w.last_floor() else "", Color("a8f59a"))
+		&"bossdead": _slow = 1.1; if w.last_floor(): sound.play(&"win")
 		&"built": _save(); hud.banner(GameData.BUILDINGS[e.s].name + (" is open!" if e.n == 1 else " grew!"), GameData.BUILDINGS[e.s].perks[e.n - 1])
 		&"over", &"scene": _save()
-		&"enter": if e.first and w.room.type == &"puzzle": hud.notice({&"plates": "Light every plate at once", &"island": "Get someone to the chest", &"vault": "Something needs exploding", &"gongs": "Ring every gong", &"coop": "Throw every chicken home"}[w.room.tpl], Color("a9d4ff"))
+		&"enter": if e.first and w.room.type == &"puzzle": hud.notice({&"plates": "Light every plate at once", &"island": "Get someone to the chest", &"vault": "Something needs exploding", &"gongs": "Ring every gong", &"coop": "Throw every chicken home", &"drydock": "Line barrels up, let the waves take them", &"sender": "Ring every gong, the mirrors lead in"}[w.room.tpl], Color("a9d4ff"))
+		&"peak": hud.unlocked = e.n
 		&"wave": hud.notice("Here come more!", Color("ffb06a"))
 		&"key": hud.notice("Got the key! Find the boss door")
 
@@ -170,7 +172,9 @@ func _test_setup() -> void:
 	for i in int(args.bots): add_bot(float(args.get("skill", "0.6")))
 	if args.has("kinds"): var ks: PackedStringArray = args.kinds.split(","); for i in ks.size(): w.heroes[i].kind = StringName(ks[i])
 	if args.has("floor") or args.has("room"):
-		w.start_run(); w.floor_n = int(args.get("floor", "0")); w.start_floor()
+		w.start_run(); w.floor_n = int(args.get("floor", "0"))
+		for d in GameData.PATHS.size(): if GameData.PATHS[d].has(w.floor_n): w.depth = d
+		w.start_floor()
 		if args.has("room"):
 			for f: Dictionary in Rooms.FIGHTS + Rooms.PUZZLES:
 				if String(f.id) == args.room: var rm := w.build_room(0, Vector2i.ZERO, &"puzzle" if f in Rooms.PUZZLES else &"fight", f); rm.waves = 2; rm.doors = w.rooms[0].doors; w.rooms[0] = rm; w.enter_room(rm, &"n")

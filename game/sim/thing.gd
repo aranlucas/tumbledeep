@@ -1,5 +1,5 @@
 class_name Thing extends Ent
-## Pots, bombs, plants, skulls, chests, altars, plates, gongs, braziers, pedestals, plots, stands, dummies, chickens, stairs.
+## Pots, bombs, plants, skulls, chests, altars, plates, gongs, braziers, pedestals, plots, stands, dummies, chickens, stairs, floor mirrors, barrels, docks, the noticeboard.
 var kind := &"pot"
 var t := 0.0
 var on := false

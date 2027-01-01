@@ -21,8 +21,19 @@ expansion = {
     "tick": 2.98,
     "tock": 2.84,
 }
-kinds = heroes + foes + bosses + people + ["ghost", "skull"] + list(expansion)
-defaults = dict(knight=15, ranger=31, mage=47, reaper=52, ghost=42, skull=15)
+original_kinds = heroes + foes + bosses + people + ["ghost", "skull"]
+crossroads = {
+    "bard": 1.65,
+    "barkeep": 1.51,
+    "crab": 1.02,
+    "puffer": 1.14,
+    "boo": 1.2,
+    "candle": 1.45,
+    "hermit": 3.59,
+    "countess": 3.6,
+}
+heroes.append("bard")
+defaults = dict(bard=60, knight=15, ranger=31, mage=47, reaper=52, ghost=42, skull=15)
 S = (-1, 1)
 # Paint index 100+ is greyscale fabric, multiplied by the seat colour.
 T = 109
@@ -1313,8 +1324,457 @@ def expansion_pose(n, state, t):
     return x, y, z, rx, ry, rz, sx, sy, sz
 
 
+def bard():
+    torso(T)
+    hands(skin, 10, 11, 9)
+    joint("cape", pos=(0, 17, -5), rot=(40, 0, 0))
+    box(T, 0, -8, -2, 17, 17, 4, cut=4)
+    box(18, 0, -14, -4, 15, 2, 2)
+    stamp(
+        ["...###", "...#.#", "...#..", "..##..", ".###..", ".##..."], {".": 19, "#": 28}, 0, -8, -4.2, 9, 9, ry=180
+    )
+    joint("head", pos=(0, 23, 1), rot=(-40, 0, 0))
+    orb(20, 0, 0, -1, 22, 20, 18)
+    face()
+    box(10, 0, -4, 9, 4, 2, 1, cut=0.5)
+    for s in S:
+        orb(21, s * 9, 1, 5, 5, 10, 7)
+        orb(18, s * 10, -4, 6, 3, 4, 3)
+    loft(
+        [D, D, T, T, L, T],
+        0,
+        4,
+        0,
+        [(0, 22, 19), (3, 24, 21), (5, 32, 24, -2), (10, 32, 24, -4), (14, 20, 17, -5)],
+        rz=8,
+    )
+    orb(18, -6, 17, 0, 5, 4, 5)
+    joint("plume", "head", (10, 7, 6), (0, 0, -53))
+    prism(
+        9,
+        0,
+        0,
+        0,
+        [(0, 0), (-4, 8), (-4, 16), (-1, 14), (-3, 18), (1, 24), (5, 16), (4, 10), (2, 9), (4, 8)],
+        3,
+        side=8,
+    )
+    bar(18, (0, 0, 2), (0, 17, 2), 1.7)
+    orb(18, 0, 0, 2, 6, 6, 4)
+    joint("lute", pos=(-8, 11, 14), rot=(-28, 0, -79))
+    orb(10, 0, 0, 0, 16, 19, 8)
+    orb(18, 0, 0, 2, 16, 18, 6)
+    box(22, 0, 0, 5, 13, 15, 2, cut=4)
+    box(10, 0, 16, 2, 5, 22, 5)
+    box(20, 0, 25, 2, 7, 8, 5, cut=2)
+    for s in S:
+        for i in (23, 27):
+            orb(18, s * 4, i, 2, 3, 3, 3)
+    orb(0, 0, 2, 6, 9, 9, 2)
+    for s in S:
+        bar(28, (s, -4, 7), (s, 23, 5), 1)
+    box(10, 0, -4, 7, 8, 2, 2)
+    joint("grip", "lute", (2, 15, 3))
+    orb(skin, 0, 0, 0, 6, 6, 6)
+    joint("pick", "lute", (0, 2, 8))
+    orb(skin, 0, 0, 0, 6, 5, 5)
+    joint("notes")
+    for s in S:
+        orb(209, 16 * s, 0, 0, 6, 5, 4)
+        box(209, 16 * s + 2, 4, 0, 2, 9, 2)
+        box(209, 16 * s + 4, 8, 0, 5, 3, 2)
+
+
+def barkeep():
+    orb(14, 0, 13, 0, 25, 20, 20)
+    box(9, 0, 11, 10, 17, 16, 4, -18, cut=3)
+    box(20, 0, 10, 13, 16, 3, 2, -18)
+    boots(20, 6)
+    joint("head", pos=(0, 24, 0), rot=(-38, 0, 0))
+    orb(21, 0, 0, -1, 25, 21, 21)
+    face()
+    orb(62, 0, -2, 10, 6, 5, 4)
+    for s in S:
+        orb(10, s * 5, -5, 10, 12, 5, 5, rz=-s * 16)
+        orb(20, s * 10, 3, 5, 6, 12, 8)
+    orb(20, 0, 9, -4, 13, 10, 12)
+    hands(skin, 13, 14, 6)
+    joint("mug", pos=(16, 18, 9))
+    loft([20, 18, 21, 18, 9], 0, 0, 0, [(-6, 11, 10), (-4, 11, 10), (4, 11, 10), (6, 11, 10)])
+    for i in [-1, 0, 1]:
+        orb(9, i * 3, 6, 0, 5, 5, 8)
+    box(9, 3, 3, 5, 3, 7, 2)
+    for a, b in [((4, -3, 0), (9, -3, 0)), ((9, -3, 0), (9, 4, 0)), ((9, 4, 0), (4, 4, 0))]:
+        bar(18, a, b, 2)
+
+
+def crustacean():
+    big = k == "hermit"
+    b = 2.55 if big else 1
+    joint("pinch", pos=(0, 0, 0))
+    orb(15, 0, 8, 2, 23, 13, 16)
+    orb(13, 0, 6, 7, 18, 8, 10)
+    for s in S:
+        for i in range(3):
+            joint("leg" + str(i) + "_" + str(s), "pinch", (s * 8, 6, 6 - i * 7))
+            bar(11, (0, 0, 0), (s * 7, 0, 1 - i), 3)
+            bar(12, (s * 7, 0, 1 - i), (s * 9, -5, 3 - i * 2), 3)
+        joint("elbow" + str(s), "pinch", (s * 8, 9, 4))
+        box(11, 0, 0, 0, 5, 1, 5, cut=0.4)
+        size = 1.13 if s > 0 else 0.55
+        joint("pincer" + str(s), "pinch", (s * 17, 10, 12), (-40, 0, -s * 20))
+        orb(14, 0, 0, 0, 13 * size, 12 * size, 9 * size)
+        for j in S:
+            joint("jaw" + str(s) + "_" + str(j), "pincer" + str(s), (j * 3 * size, 2, 0))
+            prism(
+                12,
+                0,
+                0,
+                0,
+                [
+                    (j * x * size, y * size)
+                    for x, y in [(-2, -2), (4, -1), (5, 5), (3, 10), (-1, 13), (-1, 6), (-3, 5), (-1, 3)]
+                ],
+                7 * size,
+                side=11,
+            )
+            spike(63, 0, 11 * size, 0, 5 * size, 6 * size, 6 * size, rz=j * 26)
+    joint("peepers", pos=(0, 15 * b, 10 * b), rot=(-39, 0, 0))
+    for s in S:
+        box(11, s * 5 * b, 0, 0, 7 * b, 12 * b, 6 * b, cut=2 * b)
+        box(9, s * 5 * b, 1 * b, 3 * b, 6 * b, 8 * b, 3 * b, cut=2 * b)
+        box(0, s * 4.5 * b, 1 * b, 5 * b, 3 * b, 5 * b, 2 * b)
+        if big:
+            box(10, s * 6 * b, 5 * b, 5 * b, 10 * b, 3 * b, 3 * b, rz=s * 16)
+    if not big:
+        return
+    joint("wreck", pos=(0, 0, -12))
+    loft(
+        [10, 20, 21, 10, 20, 18, 20],
+        0,
+        0,
+        0,
+        [(8, 45, 43), (22, 60, 55), (27, 66, 58), (33, 70, 61), (51, 71, 63), (55, 74, 65)],
+        rz=-6,
+    )
+    for s in S:
+        for i in [-1, 0, 1]:
+            box(18, s * 35, 39, 14 * i, 6, 13, 11, cut=2)
+            box(44, s * 38, 39, 14 * i, 3, 8, 7)
+        bar(21, (s * 10, 55, -18), (s * 35, 68, -23), 5)
+        spike(18, s * 35, 69, -23, 7, 9, 7)
+    box(20, 0, 44, -32, 60, 21, 13, rz=-5, cut=3)
+    for i in range(-2, 3):
+        box(10, i * 11, 44 - i, -38, 11, 18, 6, cut=2)
+        box(18, i * 11, 44 - i, -42, 9, 14, 4, cut=2)
+        box(47, i * 11, 44 - i, -45, 6, 10, 3)
+    box(10, 0, 55, -18, 63, 11, 6, rz=-6)
+    box(18, 0, 61, -18, 66, 3, 8, rz=-6)
+    box(20, 0, 70, -29, 6, 39, 6)
+    orb(18, 0, 90, -29, 8, 8, 8)
+    joint("flag", "wreck", (0, 79, -29), (-38, 0, 0))
+    prism(14, 0, 0, 0, [(1, -10), (30, -10), (24, 0), (32, 10), (1, 10)], 3)
+    for s in S:
+        stamp(
+            ["..###..", ".#####.", ".#.#.#.", ".#####.", "..#.#.."],
+            {".": 14, "#": 9},
+            13,
+            0,
+            s * 2,
+            16,
+            13,
+            ry=90 - 90 * s,
+        )
+    use("wreck")
+    for i in range(4):
+        box(21 if i % 2 else 22, 0, 55, 3 + i * 5, 67, 2, 4, rz=-6)
+    for s in S:
+        orb(10, s * 20, 60, 0, 13, 11, 12)
+        box(18, s * 20, 64, 0, 12, 4, 10)
+        orb(0, s * 20, 66, 0, 7, 3, 7)
+    bar(18, (-23, 65, -17), (-3, 78, -29), 2)
+
+
+def puffer():
+    boots(16)
+    joint("fish", pos=(0, 14, 0), rot=(-38, 0, 0))
+    orb(18, 0, 0, 0, 24, 23, 22)
+    orb(63, 0, -4, 5, 21, 15, 14)
+    for s in S:
+        orb(16, s * 12, 0, 0, 9, 5, 10, rz=s * 26)
+        orb(9, s * 5, 3, 10, 7, 9, 5)
+        box(0, s * 5, 3, 13, 3, 5, 2)
+        orb(16, s * 3, 0, -12, 7, 12, 7, rz=s * 23)
+        for i in [0, 1]:
+            orb(20, s * (5 + 4 * i), 8, 4, 3, 4, 4)
+    orb(60, 0, -3, 13, 8, 6, 4)
+    orb(10, 0, -3, 15, 4, 3, 2)
+    joint("spines", "fish")
+    for i in range(10):
+        a = i * pi / 5
+        spike(11, 13 * sin(a), 13 * cos(a), 0, 5, 10, 5, rz=-36 * i)
+    for i in range(6):
+        a = i * pi / 3
+        spike(16, 10 * sin(a), 10 * cos(a), 7, 4, 7, 4, 38, 0, -60 * i)
+
+
+def boo():
+    joint("sheet", pos=(0, 16, 0), rot=(-46, 0, 0))
+    loft([52, 48, 9, 9, 9], 0, 0, 0, [(-10, 26, 19), (-6, 21, 18), (4, 21, 18), (10, 13, 12)])
+    for i in range(-2, 3):
+        spike(48, i * 5, -10, 5, 7, 8, 7, 180)
+    for s in S:
+        use("sheet")
+        box(44, 4 * s, 1, 9, 4, 7, 2, cut=1)
+        box(57, 7 * s, -3, 9, 3, 2, 2)
+        joint("mitten" + str(s), "sheet", (14 * s, -3, 7))
+        orb(46, 0, 0, 0, 9, 11, 8)
+        orb(9, 0, 1, 2, 7, 9, 7)
+    use("sheet")
+    box(45, 0, -4, 9, 3, 3, 2)
+    spike(9, 3, 10, -1, 9, 8, 8, rz=-34)
+
+
+def candle():
+    boots(20)
+    loft([10, 18, 21, 18, 21, 18], 0, 0, 0, [(4, 17, 15), (7, 17, 15), (11, 9, 9), (17, 10, 10), (19, 15, 15)])
+    for i in [-1, 0, 1]:
+        x = i * 15
+        y = 24 - 10 * abs(i)
+        if i:
+            bar(18, (0, 10, 0), (x, 14, 0), 4)
+        orb(21, x, y - 3, 0, 11, 5, 11)
+        box(63, x, y + 1, 0, 8, 10, 8, cut=1)
+        box(9, x, y + 4, 0, 9, 4, 9, cut=1)
+        box(9, x + 2, y + 1, 4, 3, 8, 2)
+        joint("flame" + str(i), pos=(x, y + 8, 0))
+        orb(16, 0, 0, 0, 8, 9, 8)
+        spike(15, 1, 5, 0, 7, 11, 7, rz=-17)
+        orb(28, 0, 1, 3, 5, 7, 5)
+        use("body")
+    box(10, 0, 15, 8, 16, 12, 7, -43, cut=4)
+    for s in S:
+        box(28, 4 * s, 16, 12, 3, 5, 3, -43, 0, s * 14)
+    joint("fire", pos=(0, 12, 10))
+    for i in range(4):
+        orb(16, 0, 0, 5 + i * 6, 8 + i * 2, 9 + i, 10)
+        spike(18, 0, 4, 7 + i * 6, 7 + i, 12, 9, 60)
+
+
+def countess():
+    joint("gown")
+    loft(
+        [44, 52, 53, 50, 52, 50, 18],
+        0,
+        0,
+        0,
+        [(3, 68, 58), (8, 74, 65), (13, 71, 62), (21, 55, 47), (32, 31, 30), (44, 25, 24)],
+    )
+    for i in range(12):
+        a = i * pi / 6
+        spike(53 if i % 2 else 52, 25 * sin(a), 19, 22 * cos(a), 16, 34, 15, -28, 30 * i)
+        diamond(18, 33 * sin(a), 12, 29 * cos(a), 6, 9, 6)
+    prism(60, 0, 24, 19, [(-18, -17), (0, 14), (18, -17), (0, -11)], 5, -40)
+    diamond(18, 0, 20, 28, 9, 12, 5, -40)
+    orb(58, 0, 44, 0, 35, 22, 30)
+    diamond(18, 0, 43, 16, 12, 17, 6, -24)
+    diamond(42, 0, 44, 19, 7, 10, 5, -24)
+    joint("head", pos=(0, 62, 1), rot=(-39, 0, 0))
+    orb(53, 0, 1, -5, 50, 41, 44)
+    box(43, 0, -1, 9, 36, 32, 22, cut=10)
+    for s in S:
+        for i in range(3):
+            orb(52, s * (21 + i), 7 - 9 * i, 6 + i * 2, 16, 18, 18)
+        box(44, s * 8, 0, 21, 5, 9, 3, cut=2)
+        box(44, s * 9, 4, 21, 10, 3, 3, rz=s * 15)
+        box(57, s * 12, -6, 20, 6, 3, 3)
+        diamond(18, s * 21, -16, 17, 7, 12, 7)
+        orb(53, s * 11, 13, 16, 25, 13, 12, rz=s * 18)
+        spike(18, s * 12, 20, 10, 10, 17, 8, rz=-s * 20)
+    box(58, 0, -8, 21, 6, 3, 2)
+    box(18, 0, 15, 16, 31, 5, 7, cut=2)
+    diamond(18, 0, 21, 16, 15, 22, 8)
+    diamond(60, 0, 21, 21, 8, 13, 4)
+    for s in S:
+        joint("sleeve" + str(s), pos=(s * 20, 44, 1))
+        orb(60, 0, 0, 0, 19, 20, 22)
+        orb(52, s * 6, -8, 6, 14, 21, 15, rz=s * 26)
+        orb(43, s * 10, -15, 13, 12, 12, 12)
+    joint("mirror", "sleeve1", (12, -15, 15), (-34, 0, -21))
+    box(18, 0, 9, 0, 5, 32, 5)
+    diamond(60, 0, -8, 0, 9, 12, 8)
+    orb(18, 0, 26, 0, 26, 32, 9)
+    box(44, 0, 26, 5, 21, 26, 4, cut=7)
+    box(48, 0, 26, 7, 17, 22, 3, cut=6)
+    bar(9, (-6, 24, 9), (3, 33, 9), 3)
+    bar(9, (-2, 20, 9), (5, 27, 9), 2)
+    diamond(60, 0, 26, -5, 13, 20, 5)
+    diamond(18, 0, 42, 0, 9, 12, 6)
+    joint("rays", pos=(0, 28, 6))
+    for i in range(-3, 4):
+        a = i * pi / 7
+        diamond(253, 54 * sin(a), 0, 54 * cos(a), 8, 14, 6, -40)
+
+
+def crossroads_pose(n, state, t, base):
+    x, y, z, rx, ry, rz, sx, sy, sz = base
+    s = -1 if n.endswith("-1") else 1
+    wave = sin(t * 2 * pi)
+    step = wave if state.endswith("move") else 0
+    bob = wave if state.endswith("idle") else 0
+    wind = (0.38 + 0.62 * sin(pi * t / 2)) if state == "windup" else 0
+    brace = (0.38 + 0.62 * sin(pi * t / 2)) if state == "windup2" else 0
+    fire = state == "attack"
+    rush = state == "attack2"
+    skill = state == "skill"
+    snap = min(1, t * 6) * min(1, 2 * (1 - t)) if fire else 0
+    lift = wind + max(0, 1 - 6 * t) * fire
+    if n == "body" and state not in ["dead", "held", "thrown", "dodge"]:
+        if k in ["crab", "hermit"]:
+            rx = 0
+            rz = 3 * step - 7 * brace + 5 * rush
+            x = 2 * step
+            sy = 1 + 0.025 * bob - 0.09 * wind - 0.13 * brace
+            sx = sz = 1
+            z = 4 * snap
+        if k == "countess":
+            rx = 14 * rush - 8 * brace
+            y = 4 + 3 * bob + 5 * skill
+            ry = -42 * wind + (120 * min(t * 1.5, 1) - 48) * fire
+            sy = 1 - 0.08 * brace
+        if k == "boo":
+            y = 3 + 2 * bob + abs(step) * 2
+            rx = 7 * step
+        if k == "puffer" and skill:
+            sx = sy = sz = 1
+            rx = 0
+        if k == "bard" and skill:
+            y += 6 * sin(pi * t)
+            rx = -13
+            rz = 8
+    if k == "bard":
+        strum = state.startswith("attack")
+        combo = int(state[-1]) if strum else 0
+        beat = sin(pi * min(1, t * 1.6))
+        carrying = state.startswith("carry") or state in ["held", "thrown"]
+        if n in ["left", "right"] and not carrying:
+            sx = sy = sz = 0.001
+        if n in ["grip", "pick"] and carrying:
+            sx = sy = sz = 0.001
+        if n == "plume":
+            rz += 9 * bob + 14 * step + 20 * strum * beat
+        if n == "lute":
+            rz += strum * (11 + combo * 6) * beat + skill * 58
+            y += step * 2 + skill * 12 + strum * beat * 3
+            x += skill * 22
+            z += 4 * strum * beat
+            if state.startswith("carry") or state in ["held", "thrown"]:
+                x, y, z, rx, rz = 8, 12, -12, 35, 55
+        if n == "pick":
+            x -= 6
+            y += (1 - 2 * beat) * 6 * (-1) ** combo if strum else 7 * sin(t * 6 * pi) * skill
+        if n == "notes":
+            sx = sy = sz = (1 if skill else 0.7) if (strum or skill) and 0.1 < t < 0.85 else 0.001
+            y = 17 + 16 * t
+            z = 12 + 13 * t
+            rx = -43
+            rz = wave * 19
+    if n == "mug":
+        rx = -6
+        rz = -9
+        y += 2 * bob
+    if k in ["crab", "hermit"]:
+        big = k == "hermit"
+        if n == "pinch":
+            sx = sy = sz = 0.001 if big and skill else 2.55 if big else 1
+        if n.startswith("leg"):
+            stride = sin(t * pi * 4 + int(n[3]) * pi) * s if step or rush else 0
+            x += stride * 2
+            y += max(0, stride) * 3
+        if n.startswith(("pincer", "elbow")):
+            # A telescoping arm keeps the claw attached through snaps and lifts.
+            end = Vector((s * (17 + 4 * (brace + rush)), 10, 12))
+            if s == 1:
+                end += Vector((4 * lift - 14 * skill, 12 * lift - 4 * snap + 22 * skill, 9 * snap - 9 * skill))
+            if n.startswith("elbow"):
+                start = Vector((x, y, z))
+                x, y, z = (start + end) * 0.5
+                axis = end - start
+                sy = axis.length
+                rx = math.degrees(math.acos(axis.y / sy))
+                ry = math.degrees(math.atan2(axis.x, axis.z))
+            else:
+                x, y, z = end
+                rz -= s * 44 * rush
+                if s == 1:
+                    rx += 5 * snap - 12 * skill
+                    rz += 24 * lift + 21 * skill
+        if n.startswith("jaw1"):
+            rz -= s * (15 + 36 * lift - 25 * snap + 10 * skill)
+        if n == "flag":
+            ry += 13 * wave
+            rz += 9 * step
+        if big and skill and n == "wreck":
+            y -= 8
+        if big and skill and n == "peepers":
+            y = 12
+            z = 22
+    if n == "fish":
+        sx = sy = sz = 1.45 if skill else 1 + 0.04 * bob
+        y += 6 * skill
+        rz = 7 * step
+    if n == "spines":
+        sx = sy = sz = 1 if skill else 0.001
+    if n == "sheet":
+        rz += 5 * bob + 7 * step
+    if n.startswith("mitten"):
+        if skill:
+            x = s * 4
+            y = 1
+            z = 13
+            rz = s * 12
+        else:
+            z += 4 + 3 * s * step
+            y += 3 * bob
+    if n.startswith("flame"):
+        rz = 14 * sin(t * 4 * pi + x)
+        sy = 1 + 0.16 * sin(t * 6 * pi + x) + wind * 0.6
+    if n == "fire":
+        sx = sy = sz = 0.7 + 0.25 * sin(pi * t) if fire else 0.001
+    if n == "head" and k == "countess":
+        ry = -0.6 * (-42 * wind + (120 * min(t * 1.5, 1) - 48) * fire)
+    if n == "gown":
+        sx = 1 + 0.24 * rush + 0.09 * skill - 0.2 * brace
+        sz = 1 + 0.42 * rush
+        z -= 12 * rush
+        ry = 10 * bob + 20 * step + 38 * snap
+    if n.startswith("sleeve"):
+        rz = s * (74 * skill + 36 * wind + 42 * snap)
+        z += 17 * rush + 15 * snap
+        x += s * 9 * skill
+    if n == "mirror":
+        rz -= 68 * snap + 64 * skill + 52 * wind
+        rx += 104 * rush - 15 * snap
+    if n == "rays":
+        sx = sz = (0.8 + t * 0.35) if fire or skill else 0.001
+        sy = 1 if fire or skill else 0.001
+        ry = -50 + 100 * t
+    return x, y, z, rx, ry, rz, sx, sy, sz
+
+
 def setup():
-    if k in expansion:
+    if k in crossroads:
+        {
+            "bard": bard,
+            "barkeep": barkeep,
+            "crab": crustacean,
+            "hermit": crustacean,
+            "puffer": puffer,
+            "boo": boo,
+            "candle": candle,
+            "countess": countess,
+        }[k]()
+    elif k in expansion:
         {
             "penguin": penguin,
             "snowling": snowling,
@@ -1492,6 +1952,8 @@ def pose(n, state, t, time):
         and (n != "body" or state not in ["dead", "dodge", "thrown", "held"])
     ):
         x, y, z, rx, ry, rz, sx, sy, sz = expansion_pose(n, state, t)
+    if k in crossroads:
+        x, y, z, rx, ry, rz, sx, sy, sz = crossroads_pose(n, state, t, (x, y, z, rx, ry, rz, sx, sy, sz))
     q = (R(0, ry) @ R(rx, 0, rz) if n == "right" else R(rx, ry, rz)).to_quaternion()
     return [[x / 24, y / 24, z / 24], [q.x, q.y, q.z, q.w], [sx, sy, sz]]
 
@@ -1660,7 +2122,7 @@ def export():
                 top = max(top, (tr @ (Vector(vert) / 24)).y)
     factor = heights[k] / top
     print(k, "idle height", round(top, 2), "scale", round(factor, 2))
-    if k in expansion or k in heroes or k in bosses or top > heights[k] + 0.1:
+    if k in crossroads or k in expansion or k in heroes or k in bosses or top > heights[k] + 0.1:
         g["scenes"][0]["nodes"] = [len(g["nodes"])]
         g["nodes"].append(dict(name="Rig", scale=[1, factor, 1], children=[0]))
     data.extend(bytes(-len(data) % 4))
@@ -1678,7 +2140,7 @@ def export():
 
 heights = dict(
     zip(
-        kinds,
+        original_kinds,
         [
             1.65,
             1.65,
@@ -1705,6 +2167,8 @@ heights = dict(
     )
 )
 heights.update(expansion)
+heights.update(crossroads)
+kinds = list(heights)
 for name in (
     sys.argv[sys.argv.index("--") + 1 :]
     if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1

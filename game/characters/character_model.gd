@@ -2,6 +2,11 @@ class_name CharacterModel
 extends Node3D
 
 const HEIGHTS = preload("res://characters/heights.gd").VALUES
+const TRAIL_COLORS := {
+	"reaper": Color("80ffce"),
+	"bard": Color("ffff86"),
+	"countess": Color("eaaded"),
+}
 const LOOPS := ["idle", "move", "held", "thrown", "stun"]
 const HERO_SHADER := preload("res://characters/toon_hero.gdshader")
 const SILHOUETTE := preload("res://characters/silhouette.gdshader")
@@ -46,7 +51,7 @@ static func create(kind: String, tint := Color.WHITE) -> CharacterModel:
 				if key == "tint" and tint != Color.WHITE:
 					color = tint
 				if key == "trail":
-					color = Color("80ffce") if kind == "reaper" else Color("ffda71")
+					color = TRAIL_COLORS.get(kind, Color("ffda71"))
 				var player := model._hero and tint != Color.WHITE
 				var cache_key := kind + key + color.to_html() + (tint.to_html() if player else "")
 				if not _materials.has(cache_key):

@@ -9,7 +9,7 @@ const COLS := World.W + MX * 2
 const ROWS := World.H + MY * 2
 const FACE := 16
 ## Looks are listed by floor, with the village last.
-const TOWN := 5
+const TOWN := 7
 ## Alpha values that tell the shader a texel rides a moving belt, east or west.
 const EAST := 0.7
 const WEST := 0.6
@@ -21,6 +21,8 @@ const LOOK := [
 	{slab = ["625565", "7f708a", "9babb2", "c7dcd0", "ffffff"], face = ["323353", "484a77", "4d65b4", "4d9be6"], top = ["323353", "4d65b4", "4d9be6", "c7dcd0", "ffffff"], moss = ["8fd3ff", "c7dcd0", "ffffff"], pit = ["484a77", "323353", "2e222f"], rock = ["4d65b4", "484a77", "323353"], flowers = ["ffffff", "8ff8e2", "4d9be6"], frost = true},
 	{slab = ["3e3546", "625565", "966c6c", "ab947a", "fdcbb0"], face = ["2e222f", "3e3546", "6e2727", "9e4539"], top = ["45293f", "6e2727", "7a3045", "9e4539", "cd683d"], moss = ["6e2727", "b33831", "f57d4a"], pit = ["fb6b1d", "f79617", "f9c22b"], rock = ["6e2727", "45293f", "b33831"], flowers = ["f79617", "fbb954", "ea4f36"], liquid = true},
 	{slab = ["2e222f", "313638", "374e4a", "547e64", "92a984"], face = ["4c3e24", "9e4539", "cd683d", "fbb954"], top = ["2e222f", "3e3546", "625565", "966c6c", "f9c22b"], moss = ["0b5e65", "0b8a8f", "0eaf9b"], pit = ["45293f", "323353", "2e222f"], rock = ["9e4539", "4c3e24", "3e3546"], flowers = ["f9c22b", "fbb954", "0eaf9b"], works = true},
+	{slab = ["625565", "966c6c", "ab947a", "fdcbb0", "ffffff"], face = ["323353", "0b5e65", "0b8a8f", "0eaf9b"], top = ["323353", "0b5e65", "0b8a8f", "0eaf9b", "30e1b9"], moss = ["0b8a8f", "30e1b9", "8ff8e2"], pit = ["4d65b4", "4d9be6", "8fd3ff"], rock = ["966c6c", "625565", "484a77"], flowers = ["f04f78", "f68181", "fbb954"], liquid = true, shore = true},
+	{slab = ["2e222f", "3e3546", "625565", "7f708a", "9babb2"], face = ["2e222f", "6e2727", "831c5d", "f9c22b"], top = ["2e222f", "3e3546", "45293f", "6e2727", "9e4539"], moss = ["6b3e75", "905ea9", "a884f3"], pit = ["323353", "2e222f", "2e222f"], rock = ["45293f", "3e3546", "323353"], flowers = ["ffffff", "a884f3", "f04f78"], manor = true},
 	{slab = ["9e4539", "cd683d", "e6904e", "fbb954", "fdcbb0"], face = ["165a4c", "239063", "1ebc73", "91db69"], top = ["165a4c", "1ebc73", "91db69", "cddf6c", "fbff86"], moss = ["1ebc73", "91db69", "cddf6c"], pit = ["4d65b4", "4d9be6", "8fd3ff"], rock = ["9e4539", "7a3045", "4d65b4"], flowers = ["ffffff", "f9c22b", "f04f78"], liquid = true},
 ]
 var room: Room
@@ -90,7 +92,9 @@ func _ground() -> void:
 	if town: _meadow()
 	else:
 		ground.fill(c(s[0]))
-		_slabs()
+		if look.has("shore"): _sand()
+		elif look.has("manor"): _parlour()
+		else: _slabs()
 	for j in World.H:
 		for i in World.W:
 			if gap(i, j): _pit(i, j)
@@ -152,6 +156,43 @@ func _slab(x: int, y: int, w: int, h: int) -> void:
 	elif r > 0.86:
 		# A chipped corner.
 		for k in 4: box(ground, x + w - 2 - k, y + h - 6 + k, k + 1, 1, c(s[0]))
+
+## Wind-combed sand: long broken ripples, a few pebbles, a few half-buried flagstones.
+func _sand() -> void:
+	var s: Array = look.slab; var cloud := _cloud(0.03, 2); var wide := COLS * T
+	ground.fill(c(s[2]))
+	for y in ROWS * T:
+		for x in wide:
+			var k := posmod(y + int(sin(x * 0.045 + y * 0.013) * 5.0), 15); var v := cloud[y * wide + x]
+			if k == 0 and v > 118: ground.set_pixel(x, y, c(s[1]))
+			elif k == 1 and v > 142: ground.set_pixel(x, y, c(s[3]))
+	for n in 300: var x := rng.randi_range(2, wide - 6); var y := rng.randi_range(2, ROWS * T - 4); dot(ground, x, y, c(s[3])); dot(ground, x + 1, y + 1, c(s[1]))
+	for n in 26: _slab((rng.randi_range(0, COLS - 2)) * T + 4, rng.randi_range(0, ROWS - 2) * T + 6, rng.randi_range(12, 18), rng.randi_range(9, 13))
+
+## A chequered ballroom floor with a crimson carpet laid across it to every door.
+func _parlour() -> void:
+	var s: Array = look.slab
+	for j in range(-MY, World.H + MY):
+		for i in range(-MX, World.W + MX):
+			var x := (i + MX) * T; var y := (j + MY) * T; var odd := posmod(i + j, 2) == 1
+			box(ground, x, y, T, T, c(s[2] if odd else s[1])); box(ground, x, y, T, 1, c(s[3] if odd else s[2])); box(ground, x, y, 1, T, c(s[3] if odd else s[2])); box(ground, x, y + T - 1, T, 1, c(s[0])); box(ground, x + T - 1, y, 1, T, c(s[0]))
+			if rng.randf() < 0.5: var a := x + rng.randi_range(4, 15); var b := y + rng.randi_range(4, 15); for k in 4: dot(ground, a + k, b + k, c(s[3] if odd else s[2]))
+	if room.type == &"boss": _carpet(Rect2i(5, 3, 12, 7))
+	else: _carpet(Rect2i(1, 5, 20, 3)); _carpet(Rect2i(10, 1, 2, 11)); _carpet_fill(Rect2i(9, 5, 4, 3))
+
+func _carpet(r: Rect2i) -> void:
+	var x := (r.position.x + MX) * T; var y := (r.position.y + MY) * T; var w := r.size.x * T; var h := r.size.y * T
+	box(ground, x + 1, y + 1, w - 2, h - 2, c("2e222f")); box(ground, x + 2, y + 2, w - 4, h - 4, c("f9c22b")); box(ground, x + 4, y + 4, w - 8, h - 8, c("45293f"))
+	_carpet_fill(Rect2i(r.position, r.size), 6)
+
+func _carpet_fill(r: Rect2i, inset := 0) -> void:
+	var x := (r.position.x + MX) * T + inset; var y := (r.position.y + MY) * T + inset; var w := r.size.x * T - inset * 2; var h := r.size.y * T - inset * 2
+	box(ground, x, y, w, h, c("6e2727"))
+	for b in h:
+		for a in w:
+			var u := posmod(x + a, 24) - 12; var v := posmod(y + b, 24) - 12; var d := absi(u) + absi(v)
+			if d == 7: dot(ground, x + a, y + b, c("9e4539"))
+			elif d < 2: dot(ground, x + a, y + b, c("f9c22b"))
 
 func belt(i: int, j: int) -> bool: return at(i, j) == World.BELT_E or at(i, j) == World.BELT_W
 
@@ -248,7 +289,16 @@ func _growth() -> void:
 		var near := wall(i - 1, j) or wall(i + 1, j) or wall(i, j - 1) or wall(i, j + 1) or gap(i, j - 1) or gap(i, j + 1)
 		if not near and rng.randf() < 0.75: continue
 		var x := (i + MX) * T + rng.randi_range(5, 17); var y := (j + MY) * T + rng.randi_range(6, 18)
-		if look.has("frost"):
+		if look.has("shore"):
+			# Rock pools left by the last wave, and whatever it dropped.
+			if n % 3 == 0: for k in rng.randi_range(2, 3): _blob(ground, x + rng.randi_range(-5, 5), y + rng.randi_range(-2, 2), rng.randi_range(4, 7), rng.randi_range(2, 3), m)
+			elif n % 3 == 1: box(ground, x, y, 4, 2, c("f68181")); box(ground, x + 1, y - 1, 2, 1, c("fdcbb0")); dot(ground, x, y + 2, c(look.slab[1]))
+			else: _tuft(ground, x, y, c("0b5e65"), c("0eaf9b"))
+		elif look.has("manor"):
+			# Cobwebs in the corners and the odd fallen petal.
+			if n % 2 == 0: _flower(ground, x, y)
+			else: for k in 5: dot(ground, x + k, y + k / 2, c("9babb2")); dot(ground, x + k / 2, y + k, c("9babb2"))
+		elif look.has("frost"):
 			# Drifts of snow in the corners and along the joints.
 			for k in rng.randi_range(2, 4): _blob(ground, x + rng.randi_range(-7, 7), y + rng.randi_range(-3, 3), rng.randi_range(3, 7), rng.randi_range(2, 3), ["9babb2", "ffffff", "ffffff"])
 		elif look.has("works"):
@@ -356,8 +406,11 @@ func _tops() -> void:
 	var t: Array = look.top
 	top.fill(c(t[1] if not town else t[2]))
 	for n in 90: _patch(top, rng.randi_range(0, COLS * T), rng.randi_range(0, ROWS * T), rng.randi_range(7, 20), rng.randi_range(5, 11), c(t[2]), 0.8)
-	for n in 380: _tuft(top, rng.randi_range(0, COLS * T - 6), rng.randi_range(3, ROWS * T - 3), c(t[0]), c(t[3]))
-	for n in 44: _flower(top, rng.randi_range(2, COLS * T - 3), rng.randi_range(2, ROWS * T - 3))
+	if look.has("manor"):
+		# Polished boards instead of grass.
+		for y in range(0, ROWS * T, 8): box(top, 0, y, COLS * T, 1, c(t[0])); for k in 14: box(top, rng.randi_range(0, COLS * T), y, 1, 8, c(t[0]))
+	else: for n in 380: _tuft(top, rng.randi_range(0, COLS * T - 6), rng.randi_range(3, ROWS * T - 3), c(t[0]), c(t[3]))
+	if not look.has("manor"): for n in 44: _flower(top, rng.randi_range(2, COLS * T - 3), rng.randi_range(2, ROWS * T - 3))
 	if town: return
 	_murk()
 	for j in range(-MY, World.H + MY):
@@ -410,9 +463,19 @@ func _murk() -> void:
 			elif step >= 3.0: top.set_pixel(x, y, deep)
 			x += 1
 
+## Striped paper over dark panelling, with a gilt rail between.
+func _wallpaper() -> void:
+	for r in ROWS:
+		var y := r * FACE
+		for x in range(0, COLS * T, 12):
+			box(face, x, y, 6, 10, c("831c5d")); box(face, x + 6, y, 6, 10, c("6b3e75")); box(face, x + 2, y + 3, 2, 3, c("c32454")); dot(face, x + 8, y + 6, c("905ea9"))
+			box(face, x, y + 11, 12, 5, c("6e2727")); box(face, x + 1, y + 12, 10, 1, c("9e4539")); box(face, x + 11, y + 11, 1, 5, c("2e222f"))
+		box(face, 0, y, COLS * T, 1, c("9e4539")); box(face, 0, y + 1, COLS * T, 1, c("45293f")); box(face, 0, y + 10, COLS * T, 1, c("f9c22b")); box(face, 0, y + 15, COLS * T, 1, c("2e222f"))
+
 func _faces() -> void:
 	var f: Array = look.face; var t: Array = look.top
 	face.fill(c(f[0]))
+	if look.has("manor"): _wallpaper(); return
 	for r in ROWS:
 		var y := r * FACE
 		for row in 3:

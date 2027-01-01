@@ -24,7 +24,17 @@ var zones: Array[Dictionary] = []
 var events: Array[Dictionary] = []
 var rooms: Array[Room] = []
 var room: Room
+## Which place in GameData.FLOORS this is, and how many floors down the party has come.
 var floor_n := 0
+var depth := 0
+## The wave of the grotto: seconds into its cycle, and which way it runs.
+var tide_t := 0.0
+var tide_dir := -1.0
+var fork_t := 0.0
+## Where a party made only of computer players likes to go.
+var fork_pick := 0
+var warped := {}
+var ghosted := false
 ## True while relic pedestals stand in this room.
 var relics_out := false
 var keys := 0
@@ -201,9 +211,16 @@ func field(key: int, to: Vector2) -> PackedFloat32Array:
 	fields[key] = {t = time, d = d}
 	return d
 
-## Direction to walk to reach a point, going round pits and pillars.
+## An altar or the like between here and there, unless it is the very thing we are after.
+func _in_the_way(from: Vector2, to: Vector2) -> bool:
+	for o in room.things:
+		if not o.solid or o.dead or o.held_by or o.air or o.kind == &"pot" or o.pos.distance_to(to) < 1.0 or o.pos.distance_to(from) > from.distance_to(to): continue
+		if Geometry2D.get_closest_point_to_segment(o.pos, from, to).distance_to(o.pos) < o.r + 0.3: return true
+	return false
+
+## Direction to walk to reach a point, going round pits, pillars and altars.
 func steer(from: Vector2, key: int, to: Vector2) -> Vector2:
-	if line_clear(from, to): return (to - from).normalized()
+	if line_clear(from, to) and not _in_the_way(from, to): return (to - from).normalized()
 	var f := field(key, to)
 	var cx := floori(from.x); var cy := floori(from.y)
 	var best := 1e6; var at := to
@@ -240,12 +257,12 @@ func add_foe(kind: StringName, pos: Vector2, hp_mul := 1.0) -> Foe:
 	foes.append(e)
 	return e
 
-const THING_R := {&"pot": 0.36, &"bomb": 0.34, &"plant": 0.38, &"skull": 0.36, &"chest": 0.5, &"altar": 0.55, &"plate": 0.65, &"gong": 0.45, &"brazier": 0.36, &"pedestal": 0.45, &"plot": 1.1, &"stand": 0.4, &"dummy": 0.42, &"chicken": 0.32, &"stairs": 1.2, &"nest": 2.0}
+const THING_R := {&"pot": 0.36, &"bomb": 0.34, &"plant": 0.38, &"skull": 0.36, &"chest": 0.5, &"altar": 0.55, &"plate": 0.65, &"gong": 0.45, &"brazier": 0.36, &"pedestal": 0.45, &"plot": 1.1, &"stand": 0.4, &"dummy": 0.42, &"chicken": 0.32, &"stairs": 1.2, &"nest": 2.0, &"mirror": 0.6, &"barrel": 0.42, &"dock": 0.7, &"board": 0.5}
 func make_thing(kind: StringName, pos: Vector2, data := &"", n := 0) -> Thing:
 	var o := Thing.new()
 	o.id = next_id; next_id += 1
 	o.kind = kind; o.pos = pos; o.data = data; o.n = n; o.r = THING_R[kind]
-	o.solid = not (kind in [&"plate", &"skull", &"chicken", &"stairs", &"bomb", &"nest"])
+	o.solid = not (kind in [&"plate", &"skull", &"chicken", &"stairs", &"bomb", &"nest", &"mirror", &"barrel", &"dock"])
 	return o
 
 func add_thing(kind: StringName, pos: Vector2, data := &"", n := 0) -> Thing:
@@ -263,14 +280,14 @@ func build_room(id: int, cell: Vector2i, type: StringName, tpl: Dictionary) -> R
 	rm.id = id; rm.cell = cell; rm.type = type; rm.tpl = tpl.id; rm.mix = tpl.mix
 	rm.cleared = type in [&"start", &"treasure", &"town"]
 	rm.grid.resize(W * H); rm.grid.fill(WALL)
-	var flip := type != &"boss" and type != &"town" and chance(0.5)
+	var flip := type != &"boss" and type != &"town" and not tpl.has("fixed") and chance(0.5)
 	var TILES := {"#": WALL, "o": PIT, "^": SPIKE, "=": BRIDGE, "X": CRACK, "i": ICE, ">": BELT_W if flip else BELT_E, "<": BELT_E if flip else BELT_W}
-	const KINDS := {"P": &"pot", "B": &"plant", "T": &"brazier", "A": &"altar", "p": &"plate", "G": &"gong", "C": &"chest", "K": &"chicken", "N": &"nest"}
+	const KINDS := {"P": &"pot", "B": &"plant", "T": &"brazier", "A": &"altar", "p": &"plate", "G": &"gong", "C": &"chest", "K": &"chicken", "N": &"nest", "1": &"mirror", "2": &"mirror", "b": &"barrel", "D": &"dock"}
 	for j in 11:
 		for i in 20:
 			var ch: String = tpl.rows[j][19 - i if flip else i]
 			rm.grid[(j + 1) * W + i + 1] = TILES.get(ch, FLOOR)
-			if KINDS.has(ch): rm.things.append(make_thing(KINDS[ch], Vector2(i + 1.5, j + 1.5), &"" if ch != "C" else (&"key" if type == &"puzzle" else &"gems")))
+			if KINDS.has(ch): rm.things.append(make_thing(KINDS[ch], Vector2(i + 1.5, j + 1.5), (&"key" if type == &"puzzle" else &"gems") if ch == "C" else &"a" if ch == "1" else &"b" if ch == "2" else &""))
 	if floor_n == 2 and type != &"boss" and type != &"town": _frost(rm)
 	return rm
 
@@ -282,7 +299,7 @@ func _frost(rm: Room) -> void:
 
 ## Rooms for one floor, best last: those made for this floor, then any not met yet this run.
 func _room_list(all: Array) -> Array:
-	var ok := shuffled(all.filter(func(f: Dictionary) -> bool: return f.floor <= floor_n and f.get("only", floor_n) == floor_n))
+	var ok := shuffled(all.filter(func(f: Dictionary) -> bool: return f.floor <= depth and f.get("only", floor_n) == floor_n))
 	var score := func(f: Dictionary) -> int: return 2 if f.has("only") else 0 if seen.has(f.id) else 1
 	var out := []
 	for s in 3: out.append_array(ok.filter(func(f: Dictionary) -> bool: return score.call(f) == s))
@@ -292,7 +309,7 @@ func _room_list(all: Array) -> Array:
 func build_floor() -> void:
 	for attempt in 400:
 		var cells: Array[Dictionary] = [{p = Vector2i.ZERO, parent = -1, dir = &"n", depth = 0, kids = 0}]
-		var total := 7 if floor_n == 0 else 8
+		var total := 7 if depth == 0 else 8
 		var guard := 0
 		while cells.size() < total and guard < 200:
 			guard += 1
@@ -320,7 +337,7 @@ func build_floor() -> void:
 			elif i == side[1]: rooms.append(build_room(i, c.p, &"treasure", Rooms.SPECIAL.treasure))
 			else:
 				var rm := build_room(i, c.p, &"fight", fights.pop_back())
-				rm.waves = 1 if floor_n == 0 and c.depth < 2 else 3 if floor_n >= 3 else 2
+				rm.waves = 1 if depth == 0 and c.depth < 2 else 3 if depth >= 3 else 2
 				rooms.append(rm)
 		for i in range(1, cells.size()):
 			rooms[cells[i].parent].doors.append({dir = cells[i].dir, to = i, locked = i == boss})
@@ -404,16 +421,17 @@ func apply_levels(h: Hero, full := false) -> void:
 func _reset_heroes() -> void:
 	for h in heroes:
 		Combat.let_go(self, h)
-		h.held_by = null; h.air = false; h.z = 0.0; h.state = &"normal"; h.kick = Vector2.ZERO; h.iframes = 1.0; h.thrower = null; h.winded = false; h.gulp = 0.0; h.gulper = null; h.ice = 0.0; h.glide = Vector2.ZERO; h.quilt_floor = -1
+		h.held_by = null; h.air = false; h.z = 0.0; h.state = &"normal"; h.kick = Vector2.ZERO; h.iframes = 1.0; h.thrower = null; h.winded = false; h.gulp = 0.0; h.gulper = null; h.ice = 0.0; h.glide = Vector2.ZERO; h.surge = 0.0; h.pincher = null; h.pep = 0.0; h.chord_cd = 0.0; h.quilt_floor = -1
 		apply_levels(h, true)
 
 # --- scenes --------------------------------------------------------------------------------------------------------
 func enter_town() -> void:
-	scene = &"town"; scene_t = 0.0; foes.clear(); shots.clear(); zones.clear(); trans = {}; door_t = 0.0; door_dir = &""; fields.clear()
+	scene = &"town"; scene_t = 0.0; foes.clear(); shots.clear(); zones.clear(); tide_t = 0.0; warped.clear(); trans = {}; door_t = 0.0; door_dir = &""; fields.clear()
 	var rm := build_room(0, Vector2i.ZERO, &"town", Rooms.SPECIAL.town)
 	rooms = [rm]; room = rm; rm.visited = true
 	for id: StringName in GameData.PLOT_AT: add_thing(&"plot", GameData.PLOT_AT[id], id, int(meta.plots.get(String(id), 0)))
-	for i in 4: add_thing(&"stand", Vector2(8.2 + i * 1.9, 11.0), GameData.HERO_ORDER[i])
+	for i in GameData.HERO_ORDER.size(): add_thing(&"stand", Vector2(7.2 + i * 1.9, 11.0), GameData.HERO_ORDER[i])
+	add_thing(&"board", Vector2(13.3, 6.7))
 	add_thing(&"dummy", Vector2(14.3, 7.4)); add_thing(&"dummy", Vector2(15.6, 8.7))
 	add_thing(&"stairs", Vector2(11, 2), &"dungeon")
 	for i in 3: add_thing(&"chicken", Vector2(7 + i * 2, 5.5 + (i % 2)))
@@ -423,7 +441,7 @@ func enter_town() -> void:
 	emit(&"scene", Vector2.ZERO, {s = &"town"})
 
 func start_run() -> void:
-	seen.clear(); scene = &"dungeon"; floor_n = 0; run_gems = 0; run_time = 0.0; meta.runs += 1
+	seen.clear(); scene = &"dungeon"; floor_n = 0; depth = 0; run_gems = 0; run_time = 0.0; meta.runs += 1
 	_reset_heroes()
 	for h in heroes:
 		h.relics.clear(); h.stats = Hero.new_stats(); h.kill_count = 0
@@ -434,13 +452,13 @@ func start_floor() -> void:
 	keys = 0; winds = 1
 	build_floor()
 	enter_room(rooms[0], &"")
-	emit(&"floor", Vector2.ZERO, {n = floor_n, s = GameData.FLOORS[floor_n].name})
+	emit(&"floor", Vector2.ZERO, {n = depth, s = GameData.FLOORS[floor_n].name})
 
 func enter_room(rm: Room, dir: StringName) -> void:
 	var skulls := room.things.filter(func(o: Thing) -> bool: return o.kind == &"skull" and not o.dead)
 	for h in heroes:
 		Combat.let_go(self, h)
-		h.air = false; h.z = 0.0; h.kick = Vector2.ZERO; h.gulp = 0.0; h.gulper = null; h.ice = 0.0; h.glide = Vector2.ZERO; h.iframes = maxf(h.iframes, 0.8)
+		h.air = false; h.z = 0.0; h.kick = Vector2.ZERO; h.gulp = 0.0; h.gulper = null; h.ice = 0.0; h.glide = Vector2.ZERO; h.surge = 0.0; h.pincher = null; h.iframes = maxf(h.iframes, 0.8)
 		if h.alive(): h.state = &"normal"
 	# Whatever was still on the floor comes along. A key left behind would lock the party out of the boss.
 	if room and room != rm:
@@ -451,7 +469,7 @@ func enter_room(rm: Room, dir: StringName) -> void:
 	if room != rm: room.things = room.things.filter(func(o: Thing) -> bool: return o.kind != &"skull" and o.kind != &"bomb")
 	room = rm
 	foes.clear(); shots.clear(); zones.clear(); fields.clear()
-	relics_out = rm.things.any(func(o: Thing) -> bool: return o.kind == &"pedestal"); door_t = 0.0; door_dir = &""; wave = 0; room_t = 0.0; puzzle_started = false; wave_t = 0.9
+	relics_out = rm.things.any(func(o: Thing) -> bool: return o.kind == &"pedestal"); door_t = 0.0; door_dir = &""; wave = 0; room_t = 0.0; puzzle_started = false; wave_t = 0.9; tide_t = 2.0; warped.clear(); ghosted = false; fork_t = 0.0
 	var at: Vector2 = DOOR_AT[OPP[dir]] if dir else Vector2(11, 8)
 	var fwd: Vector2 = DIR[dir] if dir else Vector2.ZERO
 	var side := Vector2(0, 1) if fwd.x else Vector2(1, 0)
@@ -473,11 +491,11 @@ func enter_room(rm: Room, dir: StringName) -> void:
 	if rm.type == &"boss" and not rm.cleared:
 		var f: Dictionary = GameData.FLOORS[floor_n]
 		var cast: Array = f.get("cast", [f.boss])
-		for i in cast.size(): add_foe(cast[i], Vector2(11 + (i - (cast.size() - 1) / 2.0) * 7.0, 2.6 if f.boss == &"titan" else 4.0), GameData.PARTY_BOSS_HP[heroes.size() - 1])
+		for i in cast.size(): add_foe(cast[i], Vector2(11 + (i - (cast.size() - 1) / 2.0) * 7.0, 2.6 if f.boss == &"titan" else 4.0), GameData.PARTY_BOSS_HP[heroes.size() - 1] * (1.0 + GameData.TROUBLE_BOSS * trouble()))
 		emit(&"boss", Vector2(11, 4), {s = f.boss_name})
 
 func spawn_wave(budget: float, mix: Array) -> void:
-	var b: float = budget * GameData.PARTY_BUDGET[maxi(0, heroes.size() - 1)]
+	var b: float = budget * GameData.PARTY_BUDGET[maxi(0, heroes.size() - 1)] * (1.0 + GameData.TROUBLE_MORE * trouble())
 	var spots: Array[Vector2] = []
 	for j in range(1, H - 1):
 		for i in range(1, W - 1):
@@ -497,7 +515,7 @@ func spawn_wave(budget: float, mix: Array) -> void:
 		var kinds := mix.filter(func(k: StringName) -> bool: return GameData.FOES[k].cost <= b + 0.6)
 		if kinds.is_empty(): break
 		var kind: StringName = pick(kinds)
-		zone(&"spawn", spots.pop_at(rng.randi() % spots.size()), 0.55, 0.8 + i * 0.07, 0, {spawn = kind})
+		zone(&"spawn", spots.pop_at(rng.randi() % spots.size()), 0.55, 0.8 + i * 0.07, 0, {spawn = kind, champ = i == 0 and trouble() >= 2 and kind != &"bombug"})
 		b -= GameData.FOES[kind].cost; i += 1
 
 func _clear_room() -> void:
@@ -509,14 +527,17 @@ func _clear_room() -> void:
 			for o in room.things: if o.kind == &"skull" and o.n == h.slot: at = o.pos
 			Combat.revive(self, h, 2, null, at)
 	if room.type != &"boss": return
-	if floor_n < GameData.FLOORS.size() - 1:
-		var n := maxi(3, heroes.size() + 1); var ids := relic_choices(n)
+	if not last_floor():
+		var n := maxi(3, heroes.size() + 1) + (1 if level(&"tavern") >= 3 else 0); var ids := relic_choices(n)
 		for o in room.things: if o.kind == &"pot" and absf(o.pos.y - 7.6) < 1.0: o.dead = true
 		for i in n: add_thing(&"pedestal", Vector2(11 + (i - (n - 1) / 2.0) * 2.6, 7.6), ids[i])
+		for o in room.things: if o.kind == &"mirror": o.dead = true
 		relics_out = true
-		add_thing(&"stairs", Vector2(11, 3.6), &"next")
+		var ways: Array = GameData.PATHS[depth + 1]; fork_pick = rng.randi() % ways.size()
+		for i in ways.size(): add_thing(&"stairs", Vector2(11 + (i - (ways.size() - 1) / 2.0) * 7.0, 3.6), &"next", ways[i])
 	else:
 		scene = &"victory"; scene_t = 0.0; meta.wins += 1
+		if trouble() == int(meta.get("peak", 0)) and trouble() < GameData.TROUBLE.size() - 1: meta.peak = trouble() + 1; emit(&"peak", Vector2(11, 6), {n = meta.peak})
 		if not meta.best or run_time < meta.best: meta.best = roundi(run_time)
 		for i in 40: drop(&"gem", Vector2(11 + rng.randf_range(-3, 3), 5))
 
@@ -539,8 +560,9 @@ func _step_room(dt: float) -> void:
 	if room.type == &"puzzle" and not room.cleared:
 		if wave == 0 and (room.tpl == &"island" or room.tpl == &"vault" or puzzle_started):
 			wave_t -= dt
-			if wave_t <= 0.0: wave = 1; spawn_wave(2.4 + floor_n, [&"bat", &"archer", &"slime"] if room.tpl == &"gongs" else [&"slime", &"bat", &"bombug"])
+			if wave_t <= 0.0: wave = 1; spawn_wave(2.4 + depth, [&"bat", &"archer", &"slime"] if room.tpl == &"gongs" else [&"slime", &"bat", &"bombug"])
 		if room.tpl == &"coop": _step_coop(dt)
+		if room.tpl == &"drydock": _step_docks()
 		var latches := room.things.filter(func(o: Thing) -> bool: return (o.kind == &"plate" or o.kind == &"gong") and not o.dead)
 		if not latches.is_empty():
 			var need := latches_needed()
@@ -577,11 +599,18 @@ func _step_coop(dt: float) -> void:
 	room.cleared = true; fields.clear()
 	add_thing(&"chest", Vector2(4.5, 10.5), &"key"); emit(&"solved", Vector2(11, 6.5))
 
+## People decide when to move on; CPU buddies just come along.
+func deciders() -> Array:
+	var ps := living()
+	return ps.filter(func(h: Hero) -> bool: return not h.bot) if ps.any(func(h: Hero) -> bool: return not h.bot) else ps
+
+## Whose vote counts for these stairs: on their own two feet, not on somebody's head.
+func voters(o: Thing) -> Array:
+	return deciders().filter(func(h: Hero) -> bool: return not h.held_by and h.state != &"thrown" and h.z < 0.1 and h.pos.distance_to(o.pos) < 1.6)
+
 ## Moving on is a group decision: one player in a doorway starts a count, everyone there goes at once.
 func _step_exits(dt: float) -> void:
-	var ps := living()
-	# People decide when to move on; CPU buddies just come along.
-	if ps.any(func(h: Hero) -> bool: return not h.bot): ps = ps.filter(func(h: Hero) -> bool: return not h.bot)
+	var ps := deciders()
 	if ps.is_empty(): return
 	var who: Array[Hero] = []
 	var dir := &""; var to := -1; var wait := 1.5; var stairs: Thing = null
@@ -599,23 +628,183 @@ func _step_exits(dt: float) -> void:
 			who.assign(near); dir = d.dir; to = d.to
 			break
 	if who.is_empty():
-		for o in room.things: if o.kind == &"stairs": stairs = o
+		var ways := room.things.filter(func(o: Thing) -> bool: return o.kind == &"stairs")
+		if ways.size() > 1: stairs = _vote(ways, ps, dt)
+		elif not ways.is_empty(): stairs = ways[0]
 		if stairs:
 			wait = 3.0 if scene == &"town" else 4.0
-			who.assign(ps.filter(func(h: Hero) -> bool: return h.pos.distance_to(stairs.pos) < 1.25))
+			who.assign(voters(stairs) if ways.size() > 1 else ps.filter(func(h: Hero) -> bool: return h.pos.distance_to(stairs.pos) < 1.25))
 			var left := relics_left()
 			if stairs.data == &"next" and left > 0 and not who.is_empty():
 				for h in who: h.prompt = "%d relic%s still to choose" % [left, "s" if left > 1 else ""]
 				who.clear()
 	if who.is_empty(): door_t = 0.0; door_dir = &""; return
 	# Each exit has its own countdown.
-	var going := dir if dir else &"stairs"
+	var going := dir if dir else StringName("stairs%d" % stairs.n)
 	if going != door_for: door_t = 0.0; door_for = going
 	door_dir = dir
-	door_t += dt * (5.0 if who.size() == ps.size() else 1.0) / wait
+	# Everyone there goes at once, except at a fork: that leaves a moment to jump off again.
+	door_t += dt * ((2.7 if stairs and fork() else 5.0) if who.size() == ps.size() else 1.0) / wait
 	if door_t >= 1.0:
-		trans = {t = 0.0, dur = 0.9 if stairs else 0.5, dir = dir, to = to, done = false, scene = &"" if not stairs else (&"dungeon" if stairs.data == &"dungeon" else &"floor")}
+		trans = {t = 0.0, dur = 0.9 if stairs else 0.5, dir = dir, to = to if not stairs else stairs.n, done = false, scene = &"" if not stairs else (&"dungeon" if stairs.data == &"dungeon" else &"floor")}
 		emit(&"leave", Vector2.ZERO, {dir = dir})
+
+func fork() -> bool: return room.things.filter(func(o: Thing) -> bool: return o.kind == &"stairs").size() > 1
+
+## Two ways down: most of the people have to agree. A tie is settled by a coin after five seconds.
+func _vote(ways: Array, ps: Array, dt: float) -> Thing:
+	var best: Thing = null; var most := 0; var on := 0
+	for o: Thing in ways:
+		var n := voters(o).size()
+		on += n
+		if n > most: most = n; best = o
+	if not best: fork_t = 0.0; return null
+	if most * 2 > ps.size(): fork_t = 0.0; return best
+	if on < ps.size() or relics_left() > 0: fork_t = 0.0; for h: Hero in ps: if on and h.pos.y < 5.0: h.prompt = "Waiting for more votes" if relics_left() == 0 else "Relics first"
+	if on < ps.size() or relics_left() > 0: return null
+	fork_t += dt
+	for h: Hero in ps: h.prompt = "A tie! Tossing a coin: %d" % ceili(5.0 - fork_t)
+	if fork_t < 5.0: return null
+	var o: Thing = pick(ways); fork_t = 0.0
+	trans = {t = 0.0, dur = 0.9, dir = &"", to = o.n, done = false, scene = &"floor"}; emit(&"leave", Vector2.ZERO, {dir = &""})
+	return null
+
+func last_floor() -> bool: return depth >= GameData.PATHS.size() - 1
+func trouble() -> int: return int(meta.get("trouble", 0))
+
+## Foes hurry once a fight drags on, at Trouble 3 and up.
+func haste() -> float:
+	return 1.25 if trouble() >= 3 and not room.cleared and room_t > (75.0 if room.type == &"boss" else 35.0) else 1.0
+
+# --- the tide ------------------------------------------------------------------------------------------------------
+const TIDE_WARN := 1.8
+const TIDE_CROSS := 1.6
+func tide_every() -> float: return 5.0 if room.tpl == &"drydock" else 9.0
+
+func tidal() -> bool:
+	return scene == &"dungeon" and floor_n == GameData.GROTTO and not room.cleared and (room.type == &"fight" or room.type == &"boss" or room.tpl == &"drydock")
+
+## Where the crest is now, or -1 while the water is calm.
+func crest() -> float:
+	if not tidal() or tide_t < tide_every(): return -1.0
+	var u := (tide_t - tide_every()) / TIDE_CROSS * W
+	return u if tide_dir > 0.0 else W - u
+
+func tide_warning() -> float:
+	return clampf((tide_t - tide_every() + TIDE_WARN) / TIDE_WARN, 0.0, 1.0) if tidal() and tide_t < tide_every() else 0.0
+
+## Anything solid just upstream breaks the wave.
+func sheltered(p: Vector2) -> bool:
+	for k: float in [0.7, 1.3, 1.9]:
+		var q := p - Vector2(tide_dir * k, 0)
+		# The outer walls do not count: that is where the wave comes from.
+		if q.x >= 1.0 and q.x < W - 1.0 and solid(tile(q)): return true
+	return false
+
+func _step_tide(dt: float) -> void:
+	if not tidal(): return
+	var every := tide_every(); var was := crest(); var before := tide_t
+	tide_t += dt
+	if before < every - TIDE_WARN and tide_t >= every - TIDE_WARN:
+		tide_dir = 1.0 if room.tpl == &"drydock" else -tide_dir
+		emit(&"bell", Vector2(1.0 if tide_dir > 0.0 else W - 1.0, 6.5))
+	if before < every and tide_t >= every: emit(&"tide", Vector2(11, 6.5))
+	var now := crest()
+	if now >= 0.0:
+		if was < 0.0: was = 0.0 if tide_dir > 0.0 else float(W)
+		var lo := minf(was, now); var hi := maxf(was, now); var push := Vector2(tide_dir, 0)
+		for h in heroes:
+			if not h.alive() or h.surge > 0.0 or h.pos.x < lo or h.pos.x >= hi or h.z > 0.25 or h.state in [&"dodge", &"held", &"fall", &"thrown", &"pinched"]: continue
+			if h.carry is Hero or h.has(&"anchor") or sheltered(h.pos): emit(&"brace", h.pos, {slot = h.slot}); continue
+			h.surge = 0.45; h.surge_to = push; emit(&"swept", h.pos, {slot = h.slot})
+		for e: Foe in foes.duplicate():
+			if not e.active() or e.held_by or e.air or e.pos.x < lo or e.pos.x >= hi: continue
+			if e.kind == &"hermit" and e.state == &"shell": BossLogic.crack(self, e); continue
+			# Crabs dig their feet in, and bats are above all this.
+			if e.boss or e.kind == &"crab" or e.kind == &"bat" or sheltered(e.pos): continue
+			e.kick = push * 28.0; e.burn = 0
+		for o in room.things:
+			if o.held_by or o.air or o.pos.x < lo or o.pos.x >= hi or o.data == &"home": continue
+			if o.kind == &"barrel" and o.on: o.surge = 3.0; o.surge_to = push
+			elif o.kind in [&"bomb", &"skull", &"chicken"] and not sheltered(o.pos): o.surge = 0.45; o.surge_to = push
+	if tide_t >= every + TIDE_CROSS: tide_t = 0.0
+	for h in heroes: if h.surge > 0.0 and h.alive() and not h.air: h.surge -= dt; move(h, h.surge_to * 7.8 * dt, true)
+	for o in room.things:
+		if o.surge <= 0.0 or o.held_by: continue
+		o.surge -= dt
+		if o.kind != &"barrel": move(o, o.surge_to * 7.8 * dt, true); continue
+		# Barrels float: they ride all the way over, and come back if they miss.
+		var wet := pit(tile(o.pos))
+		if move(o, o.surge_to * 7.0 * dt): o.surge = 0.0
+		if wet and not pit(tile(o.pos)) : o.surge = minf(o.surge, 0.12)
+		elif not wet and not pit(tile(o.pos)) and o.surge < 2.5: o.surge = 0.0
+
+## Float every barrel into a dock on the far bank.
+func _step_docks() -> void:
+	var docks := room.things.filter(func(o: Thing) -> bool: return o.kind == &"dock" and not o.dead)
+	var barrels := room.things.filter(func(o: Thing) -> bool: return o.kind == &"barrel" and not o.dead)
+	if room_t <= TICK * 1.5:
+		for i in range(2 if heroes.size() < 2 else 3, docks.size()): docks[i].dead = true
+	docks = docks.filter(func(o: Thing) -> bool: return not o.dead)
+	for o: Thing in barrels:
+		if o.data == &"home" or o.held_by or o.air: continue
+		for d: Thing in docks:
+			if d.on or absf(o.pos.y - d.pos.y) > 0.8 or absf(o.pos.x - d.pos.x) > 0.8: continue
+			d.on = true; o.data = &"home"; o.surge = 0.0; o.pos = d.pos; puzzle_started = true; emit(&"dock", o.pos); break
+		if o.data != &"home" and o.surge <= 0.0 and (pit(tile(o.pos)) or o.pos.x > 14.0):
+			emit(&"splash", o.pos); o.on = false; o.pos = Vector2(1.6 + rng.randi() % 3 * 0.9, pick([3.5, 6.0, 8.4, 10.6])); emit(&"poof", o.pos)
+	if docks.all(func(d: Thing) -> bool: return d.on):
+		room.cleared = true; fields.clear(); add_thing(&"chest", Vector2(4.5, 6.5), &"key"); emit(&"solved", Vector2(4.5, 6.5))
+
+# --- mirrors -------------------------------------------------------------------------------------------------------
+func mirror_mate(o: Thing) -> Thing:
+	for q in room.things: if q != o and q.kind == &"mirror" and q.data == o.data: return q
+	return null
+
+func mirror_at(p: Vector2) -> Thing:
+	if floor_n != GameData.MANOR: return null
+	for o in room.things: if o.kind == &"mirror" and o.pos.distance_to(p) < 0.62: return o
+	return null
+
+## Step on a mirror and you come out of its twin, still going the same way. You have to step off before it works again.
+func _step_mirrors() -> void:
+	if floor_n != GameData.MANOR or scene != &"dungeon": return
+	var through := func(id: int, p: Vector2) -> Vector2:
+		var o := mirror_at(p)
+		if not o: if warped.has(id) and warped[id] < time: warped.erase(id)
+		if not o or warped.has(id): return Vector2.INF
+		var m := mirror_mate(o)
+		if not m: return Vector2.INF
+		warped[id] = time + 0.65; emit(&"warp", p, {to = m.pos, s = o.data})
+		return m.pos + (p - o.pos) * 0.5
+	for h in heroes:
+		if not h.alive() or h.held_by or h.state in [&"fall", &"pinched"] or h.z > 1.6: continue
+		var at: Vector2 = through.call(h.id, h.pos)
+		if at != Vector2.INF: h.pos = at; h.iframes = maxf(h.iframes, 0.45); fields.clear()
+	for e in foes:
+		if not e.active() or e.held_by or e.kind == &"reflection" or (e.boss and (e.state != &"attack2" or e.glass)): continue
+		var at: Vector2 = through.call(e.id, e.pos)
+		if at != Vector2.INF:
+			if e.boss: at.y = BossLogic._room_for(at).y
+			e.pos = at
+			if e.boss:
+				# She picks somebody near the way out, and shows it before she moves again.
+				var near := targets(); near.sort_custom(func(a: Hero, b: Hero) -> bool: return a.pos.distance_to(at) < b.pos.distance_to(at))
+				if not near.is_empty(): e.aim = (near[0].pos - at).angle()
+				e.face = e.aim; e.glass = true; e.enter(&"windup2", 0.55); emit(&"windup", e.pos, {s = e.kind})
+	for o in room.things:
+		if o.held_by or not o.air: continue
+		var at: Vector2 = through.call(o.id, o.pos)
+		if at != Vector2.INF: o.pos = at
+	for s in shots:
+		if s.has("warped"): continue
+		var at: Vector2 = through.call(s.id, s.pos)
+		if at != Vector2.INF: s.pos = at; s.warped = true
+
+## At Trouble 4 and up the ceiling joins in with every boss.
+func _step_trouble(dt: float) -> void:
+	if trouble() >= 4 and room.type == &"boss" and not room.cleared and room_t > 6.0 and fmod(room_t, 6.0) < dt:
+		for q in targets(): zone(&"glob", q.pos, 1.0, 1.3, 1, {from = q.pos})
 
 func nested(p: Vector2) -> bool:
 	return room.things.any(func(o: Thing) -> bool: return o.kind == &"nest" and absf(o.pos.x - p.x) < 3.4 and absf(o.pos.y - p.y) < 1.6)
@@ -627,7 +816,8 @@ func twin(e: Foe) -> Foe:
 func _step_shots(dt: float) -> void:
 	for s in shots:
 		s.life -= dt
-		if s.kind == &"bolt":
+		# Nothing seeks anybody while the Countess plays her trick: that would give the answer away.
+		if s.kind == &"bolt" and not tricked():
 			var best: Foe = null; var bd := 3.6
 			for e in foes: if e.active() and e.pos.distance_to(s.pos) < bd: best = e; bd = e.pos.distance_to(s.pos)
 			if best: s.vel = s.vel.lerp((best.pos - s.pos).normalized() * s.vel.length(), minf(1.0, dt * 7.0))
@@ -647,6 +837,7 @@ func _step_shots(dt: float) -> void:
 			if s.hit.has(e.id) or not e.active() or e.held_by or e.pos.distance_to(s.pos) > e.r + s.r + 0.08: continue
 			s.hit[e.id] = true
 			Combat.hurt_foe(self, e, s.dmg, {by = s.owner, fire = s.fire, heavy = s.heavy, from = s.pos - s.vel * 0.1, kick = s.vel.normalized() * 4.0})
+			if s.kind == &"note": _next_note(s, e)
 			s.pierce -= 1
 			if s.pierce < 0: s.life = 0.0; break
 		if s.life <= 0.0: continue
@@ -659,6 +850,15 @@ func _step_shots(dt: float) -> void:
 			elif o.kind == &"gong": s.hit[o.id] = true; Combat.ring(self, o); s.life = 0.0
 			elif o.kind == &"dummy": s.hit[o.id] = true; Combat.hit_dummy(self, o, s.dmg, s.owner); s.life = 0.0
 	shots = shots.filter(func(s: Dictionary) -> bool: return s.life > 0.0)
+
+## A bard's note hops on to whoever is nearest and has not heard it yet.
+func tricked() -> bool: return foes.any(func(e: Foe) -> bool: return e.kind == &"countess" and e.state == &"mimic")
+
+func _next_note(s: Dictionary, e: Foe) -> void:
+	if tricked(): return
+	var best: Foe = null; var bd := 4.8
+	for o in foes: if o.active() and not s.hit.has(o.id) and not o.held_by and o.pos.distance_to(e.pos) < bd: best = o; bd = o.pos.distance_to(e.pos)
+	if best: s.vel = (best.pos - s.pos).normalized() * s.vel.length(); s.life = 0.6; emit(&"note", s.pos)
 
 static func ring_radius(z: Dictionary) -> float:
 	return z.r + z.t * 6.2
@@ -677,6 +877,7 @@ func _step_zones(dt: float) -> void:
 					if o.length() < 3.4 and minf(o.x, o.y) < 0.42: Combat.hurt_hero(self, h, z.dmg, z.pos, 6.0)
 			&"fire":
 				for h in heroes: if h.targetable() and h.pos.distance_to(z.pos) < z.r: Combat.hurt_hero(self, h, z.dmg, z.pos, 3.0)
+				if crest() >= 0.0 and absf(crest() - z.pos.x) < 0.5: z.t = z.dur
 				for e in foes: if not e.boss and e.burn <= 0 and e.active() and e.pos.distance_to(z.pos) < z.r: e.burn = 3
 		if z.t < z.dur: continue
 		match z.kind:
@@ -685,7 +886,10 @@ func _step_zones(dt: float) -> void:
 					emit(&"smash" if z.kind == &"slam" else &"splat", z.pos, {r = z.r})
 					for h in heroes: if h.targetable() and h.pos.distance_to(z.pos) < z.r: Combat.hurt_hero(self, h, z.dmg, z.pos, 9.0 if z.kind == &"slam" else 4.0)
 			&"spawn":
-				add_foe(z.spawn, z.pos, GameData.PARTY_FOE_HP[maxi(0, heroes.size() - 1)] * (1.0 + 0.16 * floor_n)); emit(&"spawn", z.pos)
+				var e := add_foe(z.spawn, z.pos, GameData.PARTY_FOE_HP[maxi(0, heroes.size() - 1)] * (1.0 + 0.16 * depth) * (1.0 + GameData.TROUBLE_FOE * trouble()))
+				if z.get("champ", false): e.champ = true; e.max_hp = roundf(e.max_hp * 2.2); e.hp = e.max_hp; e.r *= 1.2; emit(&"champ", z.pos)
+				if z.get("weak", false): e.max_hp = 1.0; e.hp = 1.0
+				emit(&"spawn", z.pos)
 	zones = zones.filter(func(z: Dictionary) -> bool: return z.t < z.dur)
 
 func _step_pickups(dt: float) -> void:
@@ -745,10 +949,11 @@ func _step_things(dt: float) -> void:
 ## Belts carry whatever stands on them, but never tip anybody into a pit.
 func _step_belts(dt: float) -> void:
 	if floor_n != 4 or scene == &"town": return
+	# An anchor is stronger than any belt.
 	var drag := func(e: Ent) -> void:
 		var t := tile(e.pos)
 		if t == BELT_E or t == BELT_W: move(e, Vector2(BELT_SPEED * dt * (1.0 if t == BELT_E else -1.0), 0), true)
-	for h in heroes: if h.targetable() and h.z < 0.1 and not h.held_by and not h.air: drag.call(h)
+	for h in heroes: if h.targetable() and h.z < 0.1 and not h.held_by and not h.air and not h.has(&"anchor"): drag.call(h)
 	for e in foes: if e.active() and not e.boss and e.kind != &"bat" and not e.held_by and not e.air: drag.call(e)
 	for o in room.things: if (o.kind == &"bomb" or o.kind == &"skull") and not o.held_by and not o.air: drag.call(o)
 
@@ -762,7 +967,7 @@ func step(inputs: Array[HeroInput], dt := TICK) -> void:
 				&"dungeon": start_run()
 				&"town": enter_town()
 				&"floor":
-					floor_n += 1
+					floor_n = trans.to; depth += 1
 					for h in heroes:
 						if not h.alive(): Combat.revive(self, h, 2, null, h.safe)
 						Combat.heal(self, h, 4)
@@ -781,7 +986,7 @@ func step(inputs: Array[HeroInput], dt := TICK) -> void:
 	for h in heroes: HeroLogic.step(self, h, inputs[h.slot], dt)
 	for e: Foe in foes.duplicate(): FoeLogic.step(self, e, dt)
 	foes = foes.filter(func(e: Foe) -> bool: return e.state != &"dead" or e.t < e.dur)
-	_step_shots(dt); _step_zones(dt); _step_things(dt); _step_pickups(dt)
+	_step_shots(dt); _step_zones(dt); _step_things(dt); _step_tide(dt); _step_mirrors(); _step_pickups(dt)
 	# Friends jostle rather than overlap.
 	for a in heroes:
 		for b in heroes:
@@ -789,7 +994,7 @@ func step(inputs: Array[HeroInput], dt := TICK) -> void:
 			var d := a.pos.distance_to(b.pos)
 			if d < 0.95 and d > 0.01: var k := (a.pos - b.pos) / d * (0.95 - d) * 0.12; move(a, k, true); move(b, -k, true)
 	if scene == &"dungeon":
-		_step_room(dt)
+		_step_room(dt); _step_trouble(dt)
 		if not heroes.is_empty() and living().is_empty():
 			wipe_t += dt
 			if heroes.size() == 1 and winds > 0:

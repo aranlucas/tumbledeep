@@ -129,12 +129,14 @@ func _sync(dt: float) -> void:
 		var spd := h.inp.move.length()
 		if h.state == &"normal": st = "move" if spd > 0.1 else "idle"
 		elif h.state == &"held" and h.held_atk > 0.0: st = "attack"; u = 1.0 - h.held_atk / 0.34
-		elif h.state == &"hurt" or h.state == &"iced": st = "stun"
+		elif h.state in [&"hurt", &"iced", &"pinched"]: st = "stun"
 		elif h.state == &"fall": st = "thrown"
 		m.position = at(h.pos + (Vector2(0, u * 0.35) if h.state == &"fall" else Vector2.ZERO), h.z)
 		m.scale = Vector3.ONE * (1.0 - u * 0.85 if h.state == &"fall" else 1.0)
 		_turn(m, yaw(h.face), dt * (40.0 if h.state == &"attack" else 22.0))
 		_pose(m, st, u, spd, h.combo, h.carry != null, h.ice > 0.0); _ice(m, h.ice > 0.0, h)
+		if h.state == &"pinched": m.rotation.z = 0.0; m.position.x += sin(time * 50.0) * 0.05
+		if h.pep > 0.0 and randf() < 0.12: bits.burst(at(h.pos, h.z + 1.7), [Color("fbff86"), Color("f04f78"), Color("8ff8e2")], 1, 0.7, 0.14, 0.6, 1.6, 0.0)
 		if h.state == &"iced": m.position.x += sin(time * 70.0) * (0.05 if h.ice < 0.9 else 0.0)
 		m.rotation.x = 0.0; m.rotation.z = 0.0
 		if h.gulp > 0.0:
@@ -147,7 +149,7 @@ func _sync(dt: float) -> void:
 		m.set_flash(0.35 if h.iframes > 0.1 and h.state != &"dodge" and fmod(time, 0.2) < 0.1 else 0.0)
 	for e in w.foes:
 		live[e.id] = true
-		var m := _actor(e.id, e.kind)
+		var m := _actor(e.id, "countess" if e.kind == &"reflection" else String(e.kind))
 		var u := clampf(e.t / e.dur, 0, 1) if e.dur > 0 else 0.0
 		var st := String(e.state)
 		var held_y := 0.0
@@ -155,12 +157,15 @@ func _sync(dt: float) -> void:
 		else: m.scale = Vector3.ONE
 		if e.state == &"frozen": st = "stun"
 		elif e.state == &"rewind": st = "skill"; u = fmod(e.t * 1.4, 1.0)
+		elif e.state in [&"hold", &"shell", &"shy", &"mimic"] or (e.kind == &"puffer" and e.state in [&"attack", &"held", &"thrown"]): st = "skill"; u = minf(0.6, e.t * 2.4)
+		if e.state == &"shell" and e.t > 0.7: e.face += dt * 9.0
+		if e.champ: m.scale *= 1.25
 		var jitter := Vector2(randf_range(-0.04, 0.04), 0) if e.stop > 0.0 or (e.kind == &"bombug" and e.state == &"stun" and e.fuse < 1.0) else Vector2.ZERO
 		m.position = at(e.pos + jitter, e.z + held_y); _turn(m, yaw(e.face if e.state != &"thrown" else e.face + time * 12.0), dt * 16.0)
 		_pose(m, st, u, 1.0 if e.state == &"move" else 0.0, 0, false, e.state == &"frozen" or e.down)
 		var blink := 0.6 if e.kind == &"bombug" and e.state in [&"stun", &"held"] and fmod(time, maxf(0.08, e.fuse * 0.14)) < maxf(0.04, e.fuse * 0.07) else 0.0
 		m.set_flash(maxf(e.flash * (0.22 if e.boss else 0.55), blink))
-		_ice(m, e.state == &"frozen", e)
+		_ice(m, e.state == &"frozen", e); _gold(m, e.kind == &"countess" and e.state == &"mimic" and e.t > 0.6)
 	for id: int in _actors.keys(): if not live.has(id): _actors[id].queue_free(); _actors.erase(id)
 	live.clear()
 	for o in w.room.things: live[o.id] = true; _thing(o, dt)
@@ -173,6 +178,24 @@ func _sync(dt: float) -> void:
 		if s.fire and randf() < 0.7: bits.burst(at(s.pos, 0.55), [Color("ffb52e"), Color("ff5a1f")], 1, 0.6, 0.16, 0.3, 0.8, -2.0)
 		elif s.kind == &"bolt" and randf() < 0.4: bits.burst(at(s.pos, 0.55), [Color("9ff4ff")], 1, 0.4, 0.09, 0.3, 0.4, 0.0)
 	for id: int in _props.keys(): if not live.has(id): _props[id].queue_free(); _props.erase(id)
+
+## The one honest hand in the room: the real Countess cannot help showing off.
+func _gold(m: CharacterModel, on: bool) -> void:
+	var g: Node3D = m.get_node_or_null("gold")
+	if not on:
+		if g: g.queue_free(); m.remove_child(g)
+		return
+	if not g:
+		# A palm, three fingers and a thumb, each with its own dark rim, held up on the side without the mirror.
+		g = Node3D.new(); g.name = "gold"; m.add_child(g)
+		for f: Array in [[Vector3.ZERO, 0.34], [Vector3(-0.27, 0.42, 0), 0.15], [Vector3(0, 0.52, 0), 0.16], [Vector3(0.27, 0.42, 0), 0.15], [Vector3(0.44, 0.05, 0), 0.14]]:
+			for rim in 2:
+				var ball := MeshInstance3D.new(); var s := SphereMesh.new(); var mat := StandardMaterial3D.new()
+				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.albedo_color = Color("2e222f") if rim else Color("f9c22b") if f[1] > 0.2 else Color("fbff86")
+				if rim: mat.cull_mode = BaseMaterial3D.CULL_FRONT
+				s.radius = f[1] + rim * 0.08; s.height = s.radius * 2.0; s.material = mat; ball.mesh = s; ball.position = f[0]; g.add_child(ball)
+	g.position = Vector3(-1.75, 2.5 + sin(time * 5.0) * 0.1, 0.5); g.rotation.z = sin(time * 8.0) * 0.25
+	if randf() < 0.6: bits.burst(g.global_position, [Color("fbff86"), Color("f9c22b")], 1, 2.6, 0.18, 0.5, 2.0, 0.0)
 
 ## A dark shell two pixels wider than the ball, seen from inside, so white snow shows up on pale ice.
 func _rim(m: Node3D) -> void:
@@ -192,13 +215,13 @@ func _ice(m: CharacterModel, on: bool, e: Ent) -> void:
 	b.material = mat; ice.mesh = b; ice.position.y = m.height * 0.5; ice.rotation.y = 0.4; m.add_child(ice)
 
 func _thing(o: Thing, dt: float) -> void:
-	if o.kind == &"plot" or o.kind == &"nest": return
+	if o.kind in [&"plot", &"nest", &"dock"]: return
 	if o.kind == &"skull" or o.kind == &"stand":
 		var m := _prop_actor(o); m.position = at(o.pos, o.z + (0.1 if o.kind == &"skull" else 0.0))
 		if o.kind == &"skull": m.rotation.y = sin(time * 3.0) * 0.3 if not o.air else time * 14.0; _pose(m, "idle", 0, 0, 0, false)
 		else: _pose(m, "idle", 0, 0, 0, false)
 		return
-	var kind := String(o.kind)
+	var kind := "mirror_" + String(o.data) if o.kind == &"mirror" else "noticeboard" if o.kind == &"board" else String(o.kind)
 	var fresh := not _props.has(o.id)
 	var m := _prop(o.id, kind, Color("ffcf3f") if o.data == &"key" else Color.WHITE)
 	m.position = at(o.pos, o.z)
@@ -214,6 +237,11 @@ func _thing(o: Thing, dt: float) -> void:
 			if fresh: var r := PropModel.create("relic_" + String(o.data)); r.name = "relic"; r.position.y = m.height + 0.15; r.scale = Vector3.ONE * 1.25; m.add_child(r)
 			var rel: Node = m.get_node_or_null("relic")
 			if rel: rel.visible = not o.on; rel.pose("idle", 0, dt)
+		&"barrel":
+			# It rides low and rocks in the water.
+			if w.pit(w.tile(o.pos)) and not o.held_by: m.position.y = -0.2 + sin(time * 6.0) * 0.08; m.rotation.z = sin(time * 5.0) * 0.22; if randf() < 0.3: bits.burst(at(o.pos, 0.05), [Color.WHITE, Color("8fd3ff")], 1, 1.2, 0.14, 0.4, 0.8)
+			else: m.rotation.z = 0.0
+		&"stairs": if fresh and o.data == &"next" and w.fork_pick >= 0 and w.room.things.filter(func(q: Thing) -> bool: return q.kind == &"stairs").size() > 1: var post := PropModel.create("signpost"); post.position = Vector3(-1.75, 0, 0.3); m.add_child(post)
 		&"dummy": m.pose("hit" if o.t > 0 else "idle", o.t / 0.4, dt)
 		&"chicken": m.rotation.y = lerp_angle(m.rotation.y, yaw(o.face), minf(1, dt * 8)); m.pose("held" if o.held_by or o.air else "move" if o.n else "idle", 0, dt)
 		_: m.pose("idle", 0, dt)
@@ -233,7 +261,7 @@ func _marks(dt: float) -> void:
 		if not w.room.things.any(func(o: Thing) -> bool: return -o.id == id): _names[id].queue_free(); _names.erase(id)
 	for o in w.room.things:
 		if o.kind == &"stairs":
-			if w.door_t > 0.0 and w.door_dir == &"": decals.put(Decals.RING, o.pos, Vector2(1.5, 1.5), Color("fff0a8"), 0.95); decals.put(Decals.DANGER, o.pos, Vector2(1.5, 1.5), Color("ffe27a"), w.door_t)
+			if w.door_t > 0.0 and w.door_dir == &"" and w.door_for == StringName("stairs%d" % o.n): decals.put(Decals.RING, o.pos, Vector2(1.5, 1.5), Color("fff0a8"), 0.95); decals.put(Decals.DANGER, o.pos, Vector2(1.5, 1.5), Color("ffe27a"), w.door_t)
 		if o.kind == &"nest" and not w.room.cleared: decals.put(Decals.RING, Vector2(11, 6.5), Vector2(1.5, 1.5), Color("ffe27a"), 0.8 + 0.15 * sin(time * 4.0)); decals.put(Decals.RING, Vector2(11, 6.5), Vector2(0.7, 0.7), Color("ffe27a"), 0.8 + 0.15 * sin(time * 4.0 + 1.5))
 		if o.kind == &"chicken" and w.room.tpl == &"coop" and o.data != &"home" and not o.held_by and not o.air and not w.room.cleared: decals.put(Decals.RING, o.pos, Vector2(0.6, 0.6), Color("ffe27a"), 0.9)
 		if o.kind == &"skull" and not o.held_by: decals.put(Decals.RING, o.pos, Vector2(0.9, 0.9), col(o.n), 0.75 + 0.2 * sin(time * 6.0))
@@ -242,13 +270,15 @@ func _marks(dt: float) -> void:
 			var left := clampf(o.t / maxf(0.1, o.vel.x), 0, 1); var c := Color("8effc8").lerp(Color("ff6a3c"), 1.0 - minf(1.0, left * 1.6))
 			decals.put(Decals.DANGER, o.pos, Vector2(1.15, 1.15), c, left)
 		if o.kind == &"altar" and w.living().size() < w.heroes.size(): decals.put(Decals.RING, o.pos, Vector2(1.4, 1.4), Color("7dfff0"), fmod(time, 1.0))
+	_tide(); _doorways()
 	if w.door_t > 0.0 and w.door_dir: var c: Vector2 = World.DOOR_AT[w.door_dir]; decals.put(Decals.DANGER, c, Vector2(1.3, 1.3), Color("ffe27a"), w.door_t)
 	for h in w.heroes:
 		if h.state == &"fall": continue
 		decals.put(Decals.PLAYER, h.pos, Vector2(0.52, 0.52), col(h.slot))
+		if h.pep > 0.0: decals.put(Decals.RING, h.pos, Vector2(0.72, 0.72), Color("fbff86"), 0.8 + 0.12 * sin(time * 12.0))
 		if h.carry:
 			# Show exactly where a throw will land.
-			var f := Combat.forecast(w, h.carry, h.pos, HeroLogic.throw_velocity(w, h), 3.4)
+			var f := Combat.forecast(w, h.carry, h.pos, HeroLogic.throw_velocity(w, h), HeroLogic.throw_lift(h))
 			var tone := Color("ffa62e") if f.pit else col(h.slot)
 			for i in range(1, f.path.size() - 1): decals.put(Decals.PLAYER, f.path[i], Vector2(0.1, 0.1), Color(tone, 0.8))
 			decals.put(Decals.RING, f.at, Vector2(0.75, 0.75), tone, 0.85)
@@ -270,6 +300,10 @@ func _marks(dt: float) -> void:
 		var u := e.t / maxf(0.01, e.dur)
 		if e.state == &"windup":
 			match e.kind:
+				&"crab": decals.lane(e.pos, e.aim, 2.7, 1.5, HOT, u)
+				&"puffer": decals.put(Decals.DANGER, e.pos, Vector2(0.95, 0.95), HOT, u)
+				&"boo": decals.lane(e.pos, e.aim, 3.2, 0.9, HOT, u)
+				&"candle": decals.lane(e.pos, e.aim, 3.5, 1.2, HOT, u)
 				&"boar": decals.lane(e.pos, e.aim, 7.0, 1.2, HOT, u)
 				&"archer": decals.lane(e.pos, e.aim, 9.0, 0.35, HOT, u)
 				&"snowling": decals.lane(e.pos, e.aim, 9.0, 0.5, Color("4d9be6"), u)
@@ -279,6 +313,13 @@ func _marks(dt: float) -> void:
 				&"slime", &"bombug", &"bat": decals.lane(e.pos, e.aim, 2.6, 0.8, HOT, u)
 				&"skeleton": decals.put(Decals.SLASH, e.pos, Vector2(1.7, 1.7), HOT, 0.25, yaw(e.aim), 0.03, 2.0)
 		if e.kind == &"yeti" and e.state == &"windup2": decals.lane(e.pos, e.aim, 12.0, 2.7, HOT, u)
+		if e.champ: decals.put(Decals.RING, e.pos, Vector2.ONE * (e.r + 0.45), Color("f9c22b"), 0.82 + 0.1 * sin(time * 7.0)); if randf() < 0.15: bits.burst(at(e.pos, 1.5), [Color("fbff86")], 1, 0.8, 0.13, 0.5, 1.2, 0.0)
+		if e.kind == &"puffer" and e.state == &"attack": decals.put(Decals.RING, e.pos, Vector2.ONE * (e.r + 0.4), HOT, 0.95)
+		if e.kind == &"candle" and e.state == &"attack":
+			for i in 3: bits.burst(at(e.pos + Vector2.from_angle(e.aim) * randf_range(0.4, 3.3), 0.6), [Color("fff0a0"), Color("ffa62e"), Color("ff4a1f")], 2, 0.9, 0.28, 0.3, 1.0, -2.0)
+		if e.kind == &"hermit" and e.state == &"windup2": decals.lane(e.pos, e.aim, 12.0, 2.9, HOT, u)
+		if e.kind == &"countess" and e.state == &"windup2": decals.lane(e.pos, e.aim, 9.4, 2.4, HOT, u)
+		if e.state == &"shell": decals.put(Decals.RING, e.pos, Vector2.ONE * (2.0 + 0.15 * sin(time * 8.0)), Color("fbff86"), 0.9)
 		if e.kind == &"tick" and e.state == &"windup2": decals.lane(e.pos, e.aim, 11.0, 2.0, HOT, u)
 		if e.kind == &"tock" and e.state == &"windup2": decals.put(Decals.DANGER, e.pos, Vector2(2.1, 2.1), HOT, u)
 		if (e.kind == &"cogling" and e.state == &"attack") or (e.kind == &"tock" and e.state == &"attack2"): decals.put(Decals.RING, e.pos, Vector2.ONE * (e.r + 0.65), HOT, 0.95)
@@ -304,6 +345,35 @@ func _marks(dt: float) -> void:
 	for b in _beams: b.t += dt; decals.put(Decals.RING, b.at, Vector2.ONE * b.r * ease(b.t / b.d, 0.4), Color(b.c, 1.0 - b.t / b.d), 0.95, 0, 0.06)
 	_beams = _beams.filter(func(b: Dictionary) -> bool: return b.t < b.d)
 
+## The tide: arrows and a bell first, with the dry spots lit up, then a wall of foam from side to side.
+func _tide() -> void:
+	const SEA := Color("30e1b9")
+	var warn := w.tide_warning(); var at_x := w.crest(); var go := 0.0 if w.tide_dir > 0.0 else PI
+	if warn > 0.0 or at_x >= 0.0:
+		for j in range(1, World.H - 1):
+			for i in range(1, World.W - 1):
+				var q := Vector2(i + 0.5, j + 0.5)
+				if World.ground(w.tile(q)) and w.sheltered(q): decals.put(Decals.LEE, q, Vector2(0.5, 0.5), SEA, maxf(warn, 0.6))
+	if warn > 0.0: for y: float in [2.6, 6.5, 10.4]: decals.lane(Vector2(1.0 if w.tide_dir > 0.0 else 21.0, y), go, 20.0, 0.9, Color("4d9be6"), warn)
+	if at_x >= 0.0:
+		decals.put(Decals.WAVE, Vector2(clampf(at_x - w.tide_dir * 1.3, 1.0, 21.0), 6.5), Vector2(2.0, 5.5), Color("4d9be6"), 1.0, go, 0.05, 5.5)
+		for i in 4: bits.burst(at(Vector2(at_x, randf_range(1.2, 11.8)), 0.3), [Color.WHITE, Color("8fd3ff"), SEA], 1, 1.8, 0.24, 0.4, 2.4)
+
+## Mirrors show where they lead when somebody comes near, and docks where a barrel has to go.
+func _doorways() -> void:
+	for o in w.room.things:
+		if o.kind == &"mirror":
+			var tone := Color("f04f78") if o.data == &"a" else Color("30e1b9"); var mate := w.mirror_mate(o)
+			if not mate: continue
+			decals.put(Decals.RING, o.pos, Vector2(0.85, 0.85), tone, 0.86 + 0.08 * sin(time * 3.0 + o.id))
+			if not w.heroes.any(func(h: Hero) -> bool: return h.alive() and h.pos.distance_to(o.pos) < 2.2): continue
+			var gap := o.pos.distance_to(mate.pos); var k := fmod(time * 5.0, 0.9)
+			while k < gap: decals.put(Decals.PLAYER, o.pos.lerp(mate.pos, k / gap), Vector2(0.11, 0.11), tone); k += 0.9
+			decals.put(Decals.DANGER, mate.pos, Vector2(0.95, 0.95), tone, fmod(time, 1.0))
+		elif o.kind == &"dock":
+			decals.put(Decals.DANGER, o.pos, Vector2(0.62, 0.62), Color("8effc8") if o.on else Color("ffe27a"), 1.0 if o.on else fmod(time, 1.0))
+			if not o.on: decals.lane(Vector2(2.2, o.pos.y), 0.0, o.pos.x - 2.9, 0.34, Color("ffe27a"), 0.0)
+
 func _lights() -> void:
 	var spots := []
 	for o in w.room.things:
@@ -323,13 +393,14 @@ func _event(e: Dictionary) -> void:
 	var p: Vector2 = e.pos; var s: int = e.get("slot", -1); var c := col(s) if s >= 0 else Color.WHITE
 	match e.type:
 		&"swing":
-			sound.play(&"swing" if e.s == &"knight" or e.s == &"reaper" else &"bow" if e.s == &"ranger" else &"zapshot", 0.08)
+			sound.play(&"swing" if e.s == &"knight" or e.s == &"reaper" else &"bow" if e.s == &"ranger" else &"strum" if e.s == &"bard" else &"zapshot", 0.08, [1.0, 1.122, 1.335][e.n] if e.s == &"bard" else 1.0)
 			if e.s == &"knight" or e.s == &"reaper": _arcs.append({at = p, r = (1.95 if e.n == 2 else 1.75) if e.s == &"knight" else 2.5, a = e.a, arc = (3.4 if e.n == 2 else 2.3) if e.s == &"knight" else 3.7, c = c.lightened(0.45), t = 0.0, d = 0.18, z = e.z})
 		&"skill":
 			match e.s:
 				&"knight": sound.play(&"slam"); shake(0.35); _pulse(p, 2.5, c.lightened(0.3)); bits.burst(at(p, 0.1), [Color("d8c9a8"), c], 22, 6.0, 0.18)
 				&"mage": sound.play(&"frost"); _pulse(p, 3.2, Color("9ff4ff"), 0.5); bits.burst(at(p, 0.6), [Color("bff8ff"), Color("6fd4ff"), Color.WHITE], 40, 8.0, 0.16, 0.5, 2.0, 4.0)
 				&"reaper": sound.play(&"hook"); _pulse(p, 4.9, Color("8effc8"), 0.35); _arcs.append({at = p, r = 4.8, a = e.a, arc = 6.3, c = Color("8effc8"), t = 0.0, d = 0.3, z = 0.0})
+				&"bard": sound.play(&"chord"); shake(0.25); say("ROCK ON!", at(p, 2.2), c, 92, 0.9); _pulse(p, 5.0, Color("fbff86"), 0.5); _pulse(p, 2.6, Color("f04f78"), 0.3); bits.burst(at(p, 1.0), [Color("fbff86"), Color("f04f78"), Color("8ff8e2"), c], 40, 6.0, 0.2, 0.8, 5.0, 5.0)
 				&"ranger": sound.play(&"volley"); bits.burst(at(p, 0.6), [Color("ffe58a")], 10, 4.0)
 		&"hit":
 			sound.play(&"thud" if e.heavy else &"hit", 0.1); say(str(e.n), at(p, 1.2 + e.r), Color("ffe04a") if e.heavy else Color.WHITE, 84 if e.heavy else 58, 0.55)
@@ -366,7 +437,7 @@ func _event(e: Dictionary) -> void:
 		&"roar", &"mouth": sound.play(&"roar"); shake(0.4); say("FEED ME!" if e.type == &"mouth" else "!!", at(p, 3.4), Color("ffd84a"), 110, 1.6)
 		&"fed": sound.play(&"gulp"); shake(0.7); say("GULP!" if e.friend else "INDIGESTION!", at(p, 3.2), Color("fff07a"), 110, 1.4)
 		&"spores", &"spit", &"shoot", &"breath": sound.play({&"spores": &"spores", &"spit": &"spit", &"shoot": &"bow", &"breath": &"breath"}[e.type], 0.08)
-		&"windup": if e.s in [&"boar", &"slimeking", &"morel", &"titan", &"yeti", &"tick", &"tock"]: sound.play(&"growl", 0.1)
+		&"windup": if e.s in [&"boar", &"slimeking", &"morel", &"titan", &"yeti", &"tick", &"tock", &"hermit", &"countess"]: sound.play(&"growl", 0.1)
 		&"latch": sound.play(&"latch"); _pulse(p, 1.4, Color("8effc8"), 0.35)
 		&"unlatch": sound.play(&"unlatch")
 		&"solved": sound.play(&"solved"); _pulse(p, 4.0, Color("ffe27a"), 0.7); bits.burst(at(p, 0.5), [Color("ffe27a"), Color.WHITE], 30, 4.0, 0.16, 0.9, 6.0)
@@ -396,6 +467,31 @@ func _event(e: Dictionary) -> void:
 		&"rattle": _rattle[e.id] = 0.45; say("eek!", at(p, 1.9), c, 60, 0.6)
 		&"cluck": sound.play(&"cluck", 0.2)
 		&"deny": sound.play(&"deny")
+		&"bell": sound.play(&"bell")
+		&"tide": sound.play(&"tide"); shake(0.3)
+		&"swept": sound.play(&"splash", 0.1); bits.burst(at(p, 0.3), [Color.WHITE, Color("8fd3ff")], 16, 4.0, 0.2, 0.5); say("whoosh!", at(p, 1.8), Color("8fd3ff"), 60, 0.6)
+		&"brace": bits.burst(at(p, 0.4), [Color.WHITE, Color("30e1b9")], 10, 3.0, 0.18, 0.4)
+		&"splash": sound.play(&"splash"); bits.burst(at(p, 0.1), [Color.WHITE, Color("4d9be6")], 18, 3.5, 0.2, 0.6, 4.0); say("missed!", at(p, 1.0), Color.WHITE, 60)
+		&"dock": sound.play(&"latch"); sound.play(&"splash"); say("DOCKED!", at(p, 1.6), Color("8effc8"), 92, 1.0); _pulse(p, 1.6, Color("8effc8"), 0.4)
+		&"warp": sound.play(&"warp", 0.08); for q: Vector2 in [p, e.to]: _pulse(q, 1.2, Color("f04f78") if e.s == &"a" else Color("30e1b9"), 0.3); bits.burst(at(q, 0.4), [Color("c7d8ff"), Color.WHITE], 8, 2.0, 0.14, 0.4)
+		&"note": sound.play(&"strum", 0.0, 1.5)
+		&"untuned": sound.play(&"clank", 0.1, 0.8); say("tuning up...", at(p, 2.1), Color("eaaded"), 48, 0.6)
+		&"pep": bits.burst(at(p, 1.2), [Color("fbff86"), Color("f04f78")], 10, 2.0, 0.16, 0.6, 4.0, 5.0)
+		&"pinch": sound.play(&"pinch"); say("GOTCHA!", at(p, 2.2), Color("ff6a3c"), 92, 0.9)
+		&"unpinch": sound.play(&"dodge"); _pulse(p, 1.2, c, 0.3)
+		&"echo": _pulse(p, 1.5, Color("c7d8ff"), 0.25)
+		&"thump": sound.play(&"land"); _pulse(p, 1.6, Color("8fa4c4"), 0.3); bits.burst(at(p, 0.1), [Color("d8c9a8")], 10, 3.5, 0.16)
+		&"trouble": sound.play(&"latch"); say("TROUBLE %d" % e.n if e.n else "NO TROUBLE", at(p, 2.6), Color("ffb06a") if e.n else Color("a8f59a"), 92, 1.2)
+		&"champ": sound.play(&"relic"); say("CHAMPION!", at(p, 2.0), Color("f9c22b"), 92, 1.2); _pulse(p, 2.0, Color("f9c22b"), 0.5)
+		&"shy": say("eep!", at(p, 1.5), Color.WHITE, 48, 0.5)
+		&"deflate": sound.play(&"gulp", 0.1); bits.burst(at(p, 0.7), [Color.WHITE], 8, 4.0, 0.14, 0.4)
+		&"flare": sound.play(&"ignite", 0.1)
+		&"frost": sound.play(&"frost"); _pulse(p, e.r, Color("9ff4ff"), 0.4)
+		&"bubbles": sound.play(&"spores", 0.15)
+		&"shards": sound.play(&"glass", 0.1)
+		&"shell": sound.play(&"bonk"); sound.play(&"unlatch"); say("THROW SOMETHING!", at(p, 3.6), Color("fbff86"), 92, 2.0)
+		&"cracked": sound.play(&"shatter"); shake(0.7); say("CRACKED!", at(p, 3.4), Color("fbff86"), 120, 1.3); _pulse(p, 3.0, Color("fbff86"), 0.5); bits.burst(at(p, 1.4), [Color("cd683d"), Color("fbb954"), Color.WHITE], 50, 7.0, 0.24, 0.8, 6.0)
+		&"split": sound.play(&"warp"); sound.play(&"boo"); _pulse(p, 3.0, Color("eaaded"), 0.5); say("WHICH WITCH?", at(p, 3.6), Color("eaaded"), 110, 1.4)
 		&"poof", &"spawn": bits.burst(at(p, 0.4), [Color("c77dff"), Color("efe0ff")], 10, 2.4, 0.18, 0.4)
 		&"wind": say("SECOND WIND", at(p, 2.0), Color("7dfff0"), 90, 1.4)
 		&"boss": sound.play(&"roar")

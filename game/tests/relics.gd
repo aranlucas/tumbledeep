@@ -14,7 +14,7 @@ func _take(w: World, h: Hero) -> void:
 func _try(fl: int, from: int, to: int, before: int) -> void:
 	var w := World.new(5 + fl)
 	for i in from: w.add_hero(i, &"knight")
-	w.start_run(); w.floor_n = fl; w.start_floor()
+	w.start_run(); w.floor_n = fl; w.depth = fl; w.start_floor()
 	for r in w.rooms: if r.type == &"boss": w.enter_room(r, &"n")
 	w.foes.clear(); w.room.cleared = true; w._clear_room()
 	for i in mini(before, from): _take(w, w.heroes[i])
@@ -25,6 +25,6 @@ func _try(fl: int, from: int, to: int, before: int) -> void:
 	for i in 4: inputs.append(HeroInput.new())
 	for tick in 900:
 		if w.floor_n != fl: return
-		for h in w.heroes: if w.trans.is_empty(): h.pos = Vector2(10.6 + 0.3 * h.slot, 3.6)
+		for h in w.heroes: if w.trans.is_empty(): h.pos = w.room.things.filter(func(o: Thing) -> bool: return o.kind == &"stairs")[0].pos + Vector2(0.3 * h.slot - 0.4, 0)
 		w.step(inputs); w.events.clear()
 	bad += 1; print("blocked: floor %d, %d to %d players, %d chosen first" % [fl + 1, from, to, before])

@@ -23,3 +23,5 @@ godot --path game --resolution 1920x1080 characters/gallery.tscn -- --stress
 Capture saves 3× nearest-neighbor sheets under `.playtest/godot-models/`. The first eight directions start at +Z. The second set adds 22.5°. Boss sheets split each set across two images. Omit the flags for live playback. Stress measures four heroes and fourteen foes over five seconds after warmup.
 
 Add `--new` after `--capture` for just the Frozen Larder and Clockwork Deep sheets. The new foe sheet shows idle, move, windup, three points in the attack, held and stun. Boss pose sheets show idle, move, windup and attack, then windup2, attack2, skill and stun.
+
+Add `--crossroads` after `--capture` for the Bard in four seat colours, the barkeep and alternative-floor cast. Their special poses use `skill` for the power chord, captive lift, inflation, face cover, shell retreat and mirror summon. The simulation owns projectiles and any captured hero.

@@ -37,6 +37,8 @@ static func load_collection() -> void:
 static func build(kind: String, tint: Color) -> Dictionary:
 	if models.is_empty():
 		load_collection()
+	if kind == "mirror":
+		kind = "mirror_a"
 	if kind == "chest" and tint != Color.WHITE:
 		kind = "chest_gold"
 	return models[kind]

@@ -21,6 +21,7 @@ Use Godot 4.8 from the repository root. Run in a temporary copy to keep imports,
   godot --headless --path "$run/game" --import
   godot --headless --path "$run/game" -s tests/unstick.gd
   godot --headless --path "$run/game" -s tests/relics.gd
+  godot --headless --path "$run/game" -s tests/forks.gd
   for size in 1 2 3 4; do
     godot --headless --path "$run/game" -s tests/playtest.gd -- "players=$size" runs=1 skill=0.6 seed=1
   done
@@ -31,7 +32,7 @@ Inspect the import log for missing assets and script errors. Fix these before in
 
 ## Review the simulation checks
 
-Expect a nonzero wall count with zero stuck heroes and zero relic problems. Check for a summary for each party size. The playtest script can exit successfully even if a bot got stuck. Investigate any `STUCK` lines and record the seed, party size, floor and room. Win rates vary with game balance.
+Expect a nonzero wall count with zero stuck heroes and zero relic problems. Expect zero fork problems too, which covers the forked route, mirrors and two late rules for the Bard and the Countess. Check for a summary for each party size. The playtest script can exit successfully even if a bot got stuck. Investigate any `STUCK` lines and record the seed, party size, floor and room. Win rates vary with game balance.
 
 For a movement or multiplayer change, add `(cd "$run" && game/tests/playtest.sh runs=2 skill=0.6)` after the loop inside the subshell. For an input or rendering change, add `godot --path "$run/game"` in the same place. Check joining, leaving and camera framing on one screen. Report manual checks separately.
 

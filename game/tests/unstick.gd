@@ -2,7 +2,7 @@ extends SceneTree
 ## Drops a hero into every pillar of every arena and checks they can always walk away. godot --headless --path game -s tests/unstick.gd
 func _init() -> void:
 	var bad := 0; var tried := 0
-	for tpl: Dictionary in Rooms.FIGHTS + Rooms.PUZZLES + [Rooms.SPECIAL.slimeking, Rooms.SPECIAL.morel, Rooms.SPECIAL.titan]:
+	for tpl: Dictionary in Rooms.FIGHTS + Rooms.PUZZLES + [Rooms.SPECIAL.slimeking, Rooms.SPECIAL.morel, Rooms.SPECIAL.hermit, Rooms.SPECIAL.countess, Rooms.SPECIAL.titan]:
 		var w := World.new(1); w.add_hero(0, &"knight"); w.start_run(); var rm := w.build_room(0, Vector2i.ZERO, &"fight", tpl); w.rooms[0] = rm; w.room = rm
 		for j in range(1, World.H - 1):
 			for i in range(1, World.W - 1):

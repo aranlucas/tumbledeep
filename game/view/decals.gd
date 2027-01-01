@@ -1,6 +1,6 @@
 class_name Decals extends Node3D
 ## Immediate-mode floor marks: call put() every frame for whatever should be visible, then flush().
-enum { DANGER, RING, SLASH, LANE, PLAYER, SPAWN, SHOCK }
+enum { DANGER, RING, SLASH, LANE, PLAYER, SPAWN, SHOCK, WAVE, LEE }
 var _pool: Array[MeshInstance3D] = []
 var _used := 0
 var _mat := ShaderMaterial.new()

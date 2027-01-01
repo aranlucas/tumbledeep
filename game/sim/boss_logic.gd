@@ -26,12 +26,14 @@ static func step(w: World, e: Foe, p: Hero, dt: float) -> void:
 	e.cd -= dt * (1.35 if rage else 1.0)
 	if rage and not e.raged:
 		e.raged = true; w.emit(&"roar", e.pos)
-		_call(w, {&"slimeking": [&"slime"], &"morel": [&"slime", &"bombug"], &"titan": [&"bombug"], &"yeti": [&"penguin", &"snowling"], &"tick": [&"bombug"], &"tock": [&"cogling"]}[e.kind], 1 + n)
+		_call(w, {&"hermit": [&"crab", &"puffer"], &"countess": [&"boo", &"candle"], &"slimeking": [&"slime"], &"morel": [&"slime", &"bombug"], &"titan": [&"bombug"], &"yeti": [&"penguin", &"snowling"], &"tick": [&"bombug"], &"tock": [&"cogling"]}[e.kind], 1 + n)
 	match e.kind:
 		&"slimeking": _slime(w, e, p, n, rage, dt)
 		&"morel": _morel(w, e, p, n, rage, dt)
 		&"titan": _titan(w, e, p, n, rage)
 		&"yeti": _yeti(w, e, p, n, rage, dt)
+		&"hermit": _hermit(w, e, p, n, rage, dt)
+		&"countess": _countess(w, e, p, n, rage, dt)
 		&"tick", &"tock": _twin(w, e, p, n, rage, dt)
 
 ## Leaps on people, leaves a ring to dodge through, then sits dazed.
@@ -187,4 +189,109 @@ static func _twin(w: World, e: Foe, p: Hero, n: int, rage: bool, dt: float) -> v
 			if e.cd > 0.0 or (other and other.busy() and not rage): _stalk(w, e, p, dt); return
 			if w.chance(0.5): e.enter(&"windup", 0.8 if tick else 0.95)
 			else: e.enter(&"windup2", 0.85)
+			w.emit(&"windup", e.pos, {s = e.kind})
+
+## A pirate crab under half a ship. Claw slams, a sideways charge to bait into the wall, and when he is cross he pulls everything inside:
+## then only a thrown pot, a thrown friend, a bomb or the next wave will get him out.
+static func _hermit(w: World, e: Foe, p: Hero, n: int, rage: bool, dt: float) -> void:
+	match e.state:
+		&"windup": if e.t >= e.dur: e.enter(&"attack", 1.0); e.n = 0; w.emit(&"slam", e.pos + Vector2.from_angle(e.aim) * 2.0); if rage: w.zone(&"ring", e.pos, 1.3, 1.1, 1)
+		&"attack":
+			if e.n < (2 if rage else 1) and e.t >= 0.2 + e.n * 0.4:
+				var k := 4 + n; w.emit(&"bubbles", e.pos)
+				for i in k: var d := Vector2.from_angle((p.pos - e.pos).angle() + (i - (k - 1) / 2.0) * 0.38 + e.n * 0.19); w.shoot({kind = &"bubble", pos = e.pos + d * 1.5, vel = d * 4.4, r = 0.3, dmg = 1, foe = true, life = 3.0})
+				e.n += 1
+			if e.t >= e.dur: e.enter(&"idle"); e.cd = 1.1
+		&"windup2":
+			if e.t < e.dur * 0.75: e.aim = (p.pos - e.pos).angle(); e.face = e.aim
+			if e.t >= e.dur: e.enter(&"attack2", 1.9); w.emit(&"charge", e.pos)
+		&"attack2":
+			var hit := w.move(e, Vector2.from_angle(e.aim) * (10.0 if rage else 8.8) * dt); _crush(w, e, 0.0, 2)
+			for o in w.room.things: if o.kind == &"pot" and not o.dead and not o.held_by and o.pos.distance_to(e.pos) < e.r + o.r: o.dead = true; w.emit(&"pot", o.pos)
+			if hit:
+				w.emit(&"slam", e.pos); e.enter(&"stun", 2.2); e.cd = 0.8
+				if _minions(w) < 1 + n: _call(w, [&"crab", &"puffer"], 1 + n / 2)
+			elif e.t >= e.dur: e.enter(&"idle"); e.cd = 0.9
+		&"shell":
+			# Spins, spraying bubbles in a slow spiral with room to walk between the arms.
+			if e.t > 0.7 and e.t >= 0.7 + e.n * 0.17:
+				e.n += 1; e.aim += 0.47
+				for k in (2 if rage else 1): var d := Vector2.from_angle(e.aim + k * PI); w.shoot({kind = &"bubble", pos = e.pos + d * 1.4, vel = d * 3.7, r = 0.3, dmg = 1, foe = true, life = 3.2})
+				if e.n % 4 == 0: w.emit(&"bubbles", e.pos)
+			if e.t >= e.dur: e.enter(&"idle"); e.cd = 1.0
+		_:
+			if e.cd > 0.0: _stalk(w, e, p, dt); return
+			e.goal.x += 1
+			if int(e.goal.x) % 3 == 0:
+				e.enter(&"shell", 5.0); e.n = 0; w.emit(&"shell", e.pos)
+				# Something to throw is always close by.
+				for i in 2:
+					for k in 20:
+						var at := e.pos + Vector2.from_angle(w.rng.randf() * TAU) * w.rng.randf_range(2.8, 4.5)
+						if w.tile(at) == World.FLOOR and w.room.things.all(func(o: Thing) -> bool: return o.dead or o.pos.distance_to(at) > 0.9): w.add_thing(&"pot", at, &"respawned"); w.emit(&"poof", at); break
+				return
+			if w.chance(0.5):
+				e.enter(&"windup", 0.9); e.aim = (p.pos - e.pos).angle(); e.face = e.aim
+				w.zone(&"slam", e.pos + Vector2.from_angle(e.aim) * 2.1, 1.9, 0.9, 2)
+			else: e.enter(&"windup2", 0.85)
+			w.emit(&"windup", e.pos, {s = e.kind})
+
+## Winkled out: flat on his back with the soft bits showing.
+static func crack(w: World, e: Foe) -> void:
+	if e.state != &"shell": return
+	e.enter(&"stun", 3.0); e.cd = 1.0; w.emit(&"cracked", e.pos); w.hitstop = maxf(w.hitstop, 0.1)
+	for s in w.shots: if s.foe: s.life = 0.0
+
+static func _shards(w: World, at: Vector2, to: float, k: int, spread: float, speed: float) -> void:
+	w.emit(&"shards", at)
+	for i in k: var d := Vector2.from_angle(to + (i - (k - 1) / 2.0) * spread); w.shoot({kind = &"shard", pos = at + d * 1.2, vel = d * speed, r = 0.24, dmg = 1, foe = true, life = 3.0})
+
+## A reflection bursts into slow splinters, unless it was smashed properly.
+static func shatter(w: World, e: Foe, clean := false) -> void:
+	if e.state == &"dead": return
+	e.enter(&"dead", 0.3); w.emit(&"shatter", e.pos)
+	if not clean: _shards(w, e.pos, e.wander, 4, PI / 2, 3.2)
+
+static func unmask(w: World, e: Foe) -> void:
+	for o: Foe in w.foes.duplicate(): if o.kind == &"reflection": shatter(w, o, true)
+	if e.state == &"dead": return
+	e.enter(&"stun", 2.6); e.cd = 1.0; w.emit(&"foiled", e.pos)
+
+const SEATS := [Vector2(5.5, 5.0), Vector2(16.5, 5.0), Vector2(11.0, 4.2), Vector2(6.0, 9.0), Vector2(16.0, 9.0)]
+## Fans of glass, lunges that go in one mirror and out of another, and a trick: three Countesses, and only the one with the golden hand is real.
+static func _countess(w: World, e: Foe, p: Hero, n: int, rage: bool, dt: float) -> void:
+	match e.state:
+		&"windup": if e.t >= e.dur: e.enter(&"attack", 1.0); e.n = 0
+		&"attack":
+			if e.n < (3 if rage else 2) and e.t >= e.n * 0.32: _shards(w, e.pos, (p.pos - e.pos).angle() + e.n * 0.16, 3 + n, 0.34, 5.6); e.n += 1
+			if e.t >= e.dur: e.enter(&"idle"); e.cd = 1.2
+		&"windup2":
+			# Fresh out of a mirror she stands by the line she has drawn.
+			if e.t < e.dur * 0.7 and not e.glass: e.aim = (p.pos - e.pos).angle(); e.face = e.aim
+			if e.t >= e.dur: e.enter(&"attack2", 0.75); w.emit(&"charge", e.pos)
+		&"attack2":
+			var hit := w.move(e, Vector2.from_angle(e.aim) * 12.5 * dt); _crush(w, e, 0.05, 2); e.face = e.aim
+			if not hit and e.t < e.dur: return
+			e.n += 1; e.glass = false
+			if e.n < (3 if rage else 2): e.enter(&"windup2", 0.5)
+			else: e.enter(&"stun", 1.7); e.cd = 0.9
+		&"mimic":
+			e.face = PI / 2
+			if e.t < e.dur: return
+			for o: Foe in w.foes.duplicate():
+				if o.kind != &"reflection" or o.state == &"dead": continue
+				_shards(w, o.pos, (p.pos - o.pos).angle(), 3, 0.4, 4.6); shatter(w, o, true)
+			_shards(w, e.pos, (p.pos - e.pos).angle(), 4 + n, 0.34, 5.0); e.enter(&"idle"); e.cd = 1.4
+			if _minions(w) < 1 + n: _call(w, [&"boo", &"candle"], 1 + n / 2)
+		_:
+			if e.cd > 0.0: _stalk(w, e, p, dt); return
+			e.goal.x += 1
+			if int(e.goal.x) % 3 == 0:
+				var seats := w.shuffled(SEATS).filter(func(s: Vector2) -> bool: return w.heroes.all(func(h: Hero) -> bool: return not h.alive() or h.pos.distance_to(s) > 1.9))
+				if seats.size() >= 3:
+					w.emit(&"split", e.pos); e.pos = seats[0]; e.enter(&"mimic", 3.4)
+					for i in [1, 2]: var o := w.add_foe(&"reflection", seats[i]); o.enter(&"mimic"); o.face = PI / 2
+					return
+			if w.chance(0.5): e.enter(&"windup", 0.85)
+			else: e.enter(&"windup2", 0.8); e.n = 0
 			w.emit(&"windup", e.pos, {s = e.kind})

@@ -6,6 +6,8 @@ const THEMES := [
 	{floor = [], wall = Color("4d65b4"), cap = Color("c7dcd0"), pit = Color("323353"), glow = 0.1, decor = ["icespike", "snowdrift", "snowdrift", "fishbarrel", "ham"], wilds = [["snowpine", 1.0], ["snowpine", 0.85], ["icespike", 2.4], ["ham", 1.1], ["snowpine", 1.1]], light = Color("f2f6ff"), lamp = Color("9fdcff"), bg = Color("1b2036")},
 	{floor = [Color("b08a78"), Color("a37e6e"), Color("bb9582")], wall = Color("7a5250"), cap = Color("a3523a"), pit = Color("ff6a1f"), glow = 1.1, decor = ["stalagmite", "bones", "crystal"], wilds = [["stalagmite", 2.4], ["stalagmite", 1.7], ["bones", 1.5], ["crystal", 1.5]], light = Color("ffe0c2"), lamp = Color("ff7a3a"), bg = Color("22100f")},
 	{floor = [], wall = Color("9e4539"), cap = Color("966c6c"), pit = Color("45293f"), glow = 0.1, decor = ["gearstack", "cog", "cog", "gearstack"], wilds = [["pipes", 1.1], ["boiler", 1.1], ["clock", 0.9], ["pipes", 1.0], ["gearstack", 1.5]], light = Color("fff0d8"), lamp = Color("ffb04a"), bg = Color("1c1a1c")},
+	{floor = [], wall = Color("0b8a8f"), cap = Color("0eaf9b"), pit = Color("4d9be6"), glow = 0.1, decor = ["shell", "starfish", "driftwood", "coraltube", "coralfan"], wilds = [["palm", 1.0], ["coralfan", 1.1], ["coraltube", 1.2], ["palm", 0.85], ["shipwreck", 1.0], ["coralfan", 0.9]], light = Color("fff6e6"), lamp = Color("8ff8e2"), bg = Color("10283a")},
+	{floor = [], wall = Color("831c5d"), cap = Color("45293f"), pit = Color("323353"), glow = 0.1, decor = ["candles", "bookpile", "candles", "rugcorner", "gravestone"], wilds = [["deadtree", 0.9], ["bookcase", 0.85], ["gravestone", 1.1], ["ironfence", 0.9], ["deadtree", 0.75]], light = Color("e9e2ff"), lamp = Color("ffb04a"), bg = Color("1a1426")},
 	{floor = [Color("7cb35e"), Color("73aa58"), Color("85bb64")], wall = Color("4f8a45"), cap = Color("68a851"), pit = Color("3fa8d8"), glow = 0.25, decor = [], light = Color("fff6dd"), lamp = Color("ffd88a"), bg = Color("2c5a3c")},
 ]
 var room: Room
@@ -148,7 +150,7 @@ func _town(rng: RandomNumberGenerator) -> void:
 		var at := Vector2(rng.randf_range(0, 22), rng.randf_range(-0.4, 0.5)) if edge < 2 else Vector2(rng.randf_range(-0.6, 0.4) if edge == 2 else rng.randf_range(21.6, 22.6), rng.randf_range(0, 12))
 		if absf(at.x - 11) < 2.0: continue
 		var t := PropModel.create(["tree", "tree", "pine", "pine", "blossom", "bush"][rng.randi() % 6]); t.position = Vector3(at.x, 0.3, at.y * GameView.K); t.rotation.y = rng.randf() * TAU; t.scale = Vector3.ONE * rng.randf_range(0.85, 1.2); add_child(t)
-	for p: Array in [["lamp", 9.0, 3.6], ["lamp", 13.0, 3.6], ["lamp", 7.0, 9.8], ["lamp", 16.4, 9.9], ["flower", 5.2, 5.3], ["flower", 12.9, 6.6], ["flower", 9.2, 9.4], ["flower", 1.6, 9.2], ["flower", 20.3, 10.4], ["flower", 17.2, 5.4]]:
+	for p: Array in [["lamp", 9.0, 3.6], ["lamp", 13.0, 3.6], ["lamp", 7.0, 9.8], ["lamp", 16.4, 9.9], ["flower", 5.2, 5.3], ["flower", 16.9, 6.3], ["flower", 9.2, 9.4], ["flower", 1.6, 9.2], ["flower", 20.3, 10.4], ["flower", 17.2, 5.4]]:
 		_put(p[0], p[1], 0, p[2])
 	for id: StringName in GameData.PLOT_AT: if w.level(id) > 0: _put("barrel" if rng.randf() < 0.5 else "crate", GameData.PLOT_AT[id].x - 1.9, 0, GameData.PLOT_AT[id].y + 0.25, 0.9)
 

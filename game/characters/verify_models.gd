@@ -15,6 +15,8 @@ func _check():
 		actor.position = Vector3(1, 2, 3)
 		actor.rotation.y = 0.86
 		var initial := actor.transform
+		if kind == "bard":
+			assert(actor._hero)
 		var oid = actor._meshes[0].get_instance_shader_parameter("oid")
 		ids[oid] = true
 		var tinted := false
@@ -49,6 +51,6 @@ func _check():
 			actor.pose("rewind", 0.5, 0, 0, false, 1. / 15)
 			assert(actor._player.current_animation == "skill")
 		actor.free()
-	assert(count == 400 and ids.size() == 20)
-	print("All 400 clips, tint materials, palette textures, silhouette exclusions and outline IDs passed")
+	assert(count == 514 and ids.size() == 20)
+	print("All 514 clips, tint materials, palette textures, silhouette exclusions and outline IDs passed")
 	quit()

@@ -11,7 +11,7 @@ An original couch co-op dungeon romp for 1–4 players on one screen, in the spi
 
 ## What reviewers disliked, and our answer
 - Starting stamina too short → generous from the start.
-- Too many weak upgrades/skill trees → five buildings, three levels, each clearly felt. No menus at all.
+- Too many weak upgrades/skill trees → six buildings, three levels, each clearly felt. No menus at all.
 - Classes too alike → different basic attacks *and* skills, with cross-class combos.
 - Clunky item switching → no inventory. Everything is one verb: **grab and throw**.
 - Climb/stairs animation locks → the party moves rooms together, quickly.
@@ -30,14 +30,17 @@ Grab picks up pots, bomb plants, stunned bombugs, a fallen friend's skull, and *
 - Ranger: arrows with aim assist, damage at range. Skill: a triple piercing volley. Arrows through fire become fire arrows.
 - Mage: short-range spark bolts. Skill: frost burst which freezes in an area.
 - Reaper: slow wide scythe. Skill: spinning hook that drags enemies to them (gather for friends).
+- Bard: notes that skip from foe to foe. Skill: a power chord that stuns what is close and peps up friends: full stamina, quicker feet and hands. Six seconds to tune up again, so two Bards cannot stun a room for ever.
 
 ## Run
 | Floor | What is new there | Boss |
 |---|---|---|
 | 1 Mossy Cellar | The basics | The Slime King |
 | 2 Spore Garden | Bombugs to throw | Mother Morel, who calls in bombugs |
+| 2 or Tidal Grotto | Waves that sweep the room, crabs that hold you | Captain Pinch, whose shell only cracks for a throw, a bomb or the tide |
 | 3 Frozen Larder | Ice you slide on, snowmen that freeze you solid | Big Chill, a yeti who rolls up into a snowball |
 | 4 Ember Vault | Lava, and three waves a fight from here on | The Titan: throw bombs, or friends, into its open mouth |
+| 4 or Moonlit Manor | Linked mirrors, ghosts that hide when looked at | Lady Looking-Glass, who splits into three |
 | 5 Clockwork Deep | Moving belts, clockwork soldiers, steam kettles | Tick and Tock, two bosses at once |
 
 Each floor is about 5–7 rooms: fights, a co-op puzzle (plates, throw-a-friend over the pit, chickens home to roost), treasure, key + locked boss door. Rooms the party has not seen this run come first.
@@ -51,10 +54,20 @@ Bots take about 13–14 minutes to finish a run. End screen gives silly per-play
 - **Steam kettles** blow steam in a cross. The cross is drawn on the floor first.
 - **Tick and Tock**: a beaten twin stops, and after a few seconds the other starts winding it back up. A heavy hit on the winder spoils it, and the fight ends when both are down together.
 - **Chickens**: throw every one onto the nest.
+- **The fork**: after floors 1 and 3 there are two ways down, each with a sign. Most feet wins; a tie is settled by a coin after five seconds. Somebody being carried has no vote.
+- **The tide**: blue arrows show which way the wave will run. Stand behind a rock (the pale patches), dodge through it, or carry a friend for the weight. It hurts nobody but takes you with it, and most foes, bombs and barrels too.
+- **Crabs** hold a hero in their claw. Mash to get out, or have a friend hit the crab. **Puffers** blow up and bounce round the room when hit.
+- **Drydock**: line barrels up with the docks and let the wave carry them over.
+- **Mirrors** in the same colour are joined. Heroes, foes, shots and thrown friends all go through.
+- **Ghosts** hide from anyone who looks at them, so let a friend go behind. They cannot keep it up for long, least of all against a lone hero.
+- **Lady Looking-Glass**: the real one wears a gold glove. Hitting her ends the trick; hitting a reflection sends splinters. Nothing aims for you while it lasts. She stops and shows her line whenever she comes out of a mirror.
+
+### Trouble
+Winning a run unlocks the next level, up to five, set at the village noticeboard. Each adds a twist to all those before it: ghosts that come back, golden champions, foes that hurry when a fight drags on, a falling ceiling in boss rooms, and scarce hearts with deeper wounds. Each also adds 9% to foes' health, 5% to their number and 11% to bosses' health, because a full village had made the top level easier than a first run.
 
 ## Town (Hearthhollow)
 A walkable single-screen village. Stand on a building plot and hold Grab to pour shared gems in.
-Smithy (+damage), Clinic (+heart), Dojo (+stamina), Tailor (unlocks Reaper, then dodge/skill upgrades), Bomb garden (more bombs, bigger bangs).
+Smithy (+damage), Clinic (+heart), Dojo (+stamina), Tailor (unlocks Reaper, then dodge/skill upgrades), Bomb garden (more bombs, bigger bangs), Tavern (unlocks the Bard, then more hearts, then one more relic to choose from).
 Outfit stands change class. Training dummies and throwable friends to muck about with.
 
 ## Fairness rules learned from playtests

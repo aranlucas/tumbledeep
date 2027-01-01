@@ -27,5 +27,13 @@ const VALUES = {
   "kettle": 1.17,
   "yeti": 3.55,
   "tick": 2.98,
-  "tock": 2.84
+  "tock": 2.84,
+  "bard": 1.65,
+  "barkeep": 1.51,
+  "crab": 1.02,
+  "puffer": 1.14,
+  "boo": 1.2,
+  "candle": 1.45,
+  "hermit": 3.59,
+  "countess": 3.6
 }

@@ -19,4 +19,7 @@ var bowled := 0
 var hops := 0
 ## Velocity carried along on ice.
 var glide := Vector2.ZERO
+## Seconds of being washed along by a wave, and which way.
+var surge := 0.0
+var surge_to := Vector2.ZERO
 var dead := false
