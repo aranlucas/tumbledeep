@@ -47,4 +47,6 @@ Esc or Start opens the menu: CPU buddies, leaving, volume, full screen.
 - `bun tools/make_audio.ts` regenerates all sound and music.
 - The design is in [docs/DESIGN.md](docs/DESIGN.md).
 
-The fonts are Press Start 2P and Silkscreen, with their licences in `game/ui/fonts`. The palette is Resurrect 64 by Kerrie Lake.
+## License
+
+MIT, see [LICENSE](LICENSE). The fonts are not covered by it: Press Start 2P and Silkscreen keep their own licences, in `game/ui/fonts`. The palette is Resurrect 64 by Kerrie Lake.
