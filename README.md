@@ -44,7 +44,7 @@ Esc or Start opens the menu: CPU buddies, leaving, volume, full screen.
 - `game/sim` is the whole game with no drawing in it. Every tuning number is in `game/sim/data.gd`, every room in `game/sim/rooms.gd`.
 - `game/view`, `game/ui` and `game/audio` draw and play what the simulation reports.
 - `game/tests/playtest.sh runs=2 skill=0.6` has bots play full runs at every party size and prints win rates, times and stalls. Add `fork=1` for the Grotto and the Manor, and `trouble=5 upgrades=3` for the hardest setting.
-- `godot --headless --path game -s tests/unstick.gd` checks nobody can be trapped inside a wall, and `tests/relics.gd` that people joining or leaving never block the stairs, `tests/grab.gd` that Grab picks objects before friends, and `tests/forks.gd` that every party can settle on a road and every mirror works.
+- `godot --headless --path game -s tests/unstick.gd` checks nobody can be trapped inside a wall, `tests/relics.gd` that people joining or leaving never block the stairs, `tests/grab.gd` that Grab picks objects before friends, `tests/party.gd` that people leaving take their skulls and relics with them, `tests/menu.gd` that closing the menu does not also make a hero act, and `tests/forks.gd` that every party can settle on a road and every mirror works.
 - `game/tests/shots.sh NAME bots=4 floor=2 room=boss every=0.5 secs=20` saves screenshots to `.playtest/NAME`.
 - `godot --path game --fixed-fps 60 --write-movie OUT/f.png --quit-after 1800 -- bots=4 floor=2 room=boss seed=13` records 30 seconds of play as frames plus sound. `OUT` must be a full path to a folder that exists.
 - `modelkit/blender` and `modelkit/props` are Blender scripts that build every character, building and prop. Each has its own instructions.

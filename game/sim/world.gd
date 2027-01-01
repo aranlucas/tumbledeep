@@ -404,7 +404,10 @@ func remove_hero(slot: int) -> void:
 		if h.slot != slot: continue
 		Combat.let_go(self, h)
 		if h.held_by: h.held_by.carry = null; h.held_by = null
-		for o in room.things: if o.kind == &"skull" and o.n == slot: o.dead = true
+		for o in room.things:
+			if o.kind != &"skull" or o.n != slot: continue
+			o.dead = true
+			if o.held_by: o.held_by.carry = null; o.held_by = null
 		heroes.erase(h)
 
 func hero(slot: int) -> Hero:
@@ -426,7 +429,7 @@ func _reset_heroes() -> void:
 
 # --- scenes --------------------------------------------------------------------------------------------------------
 func enter_town() -> void:
-	scene = &"town"; scene_t = 0.0; foes.clear(); shots.clear(); zones.clear(); tide_t = 0.0; warped.clear(); trans = {}; door_t = 0.0; door_dir = &""; fields.clear()
+	scene = &"town"; scene_t = 0.0; relics_out = false; foes.clear(); shots.clear(); zones.clear(); tide_t = 0.0; warped.clear(); trans = {}; door_t = 0.0; door_dir = &""; fields.clear()
 	var rm := build_room(0, Vector2i.ZERO, &"town", Rooms.SPECIAL.town)
 	rooms = [rm]; room = rm; rm.visited = true
 	for id: StringName in GameData.PLOT_AT: add_thing(&"plot", GameData.PLOT_AT[id], id, int(meta.plots.get(String(id), 0)))

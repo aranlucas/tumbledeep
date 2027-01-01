@@ -242,6 +242,10 @@ func _fight(foes: Array, by: Dictionary) -> void:
 	var ranged := p.kind in [&"ranger", &"mage", &"bard"]
 	var reach: float = {&"ranger": 8.0, &"mage": 6.0, &"bard": 6.0, &"reaper": 1.9, &"knight": 1.25}[p.kind]
 	var clear := w.line_clear(p.pos, e.pos, false)
+	# A shot is wider than a look: keep it off the corners.
+	if ranged and clear and d > 3.2:
+		var o := (e.pos - p.pos).normalized().orthogonal() * 0.2
+		clear = w.line_clear(p.pos + o, e.pos + o, false) and w.line_clear(p.pos - o, e.pos - o, false)
 	if p.winded or p.stamina < 14.0:
 		if d < 3.5: _away(p.pos - e.pos)
 		return
@@ -357,7 +361,7 @@ func _island(chest: Ent) -> void:
 	if mates.is_empty(): return
 	var side := 4.4 if mates[0].pos.x < 11.0 else 17.6
 	if p == mates[0]:
-		var pal := _nearest(mates.filter(func(q: Hero) -> bool: return q != p and q.pos.distance_to(p.pos) < 1.1))
+		var pal := _nearest(mates.filter(func(q: Hero) -> bool: return q != p and q.pos.distance_to(p.pos) < 1.35))
 		if absf(p.pos.x - side) > 0.35 or absf(p.pos.y - 6.5) > 0.35: _go(Vector2(side, 6.5))
 		elif pal: _face(pal.pos); _tap(&"grab")
 	else: _go(Vector2(side + (-0.8 if side < 11.0 else 0.8), 6.5 + (0.2 if p.slot % 2 else -0.2)))

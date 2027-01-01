@@ -271,7 +271,8 @@ static func step(w: World, h: Hero, raw: HeroInput, dt: float) -> void:
 		if h.kick.length() > 0.1: w.move(h, h.kick * dt, true); h.kick *= exp(-2.0 * dt)
 		return
 
-	if h.kick.length() > 0.1: w.move(h, h.kick * dt); h.kick *= exp(-9.0 * dt)
+	# A sword lunge stops at the brink. Being knocked about does not.
+	if h.kick.length() > 0.1: w.move(h, h.kick * dt, h.state == &"attack"); h.kick *= exp(-9.0 * dt)
 	if i.move and h.state == &"normal": h.face = i.move.angle()
 	var spec: Dictionary = GameData.HEROES[h.kind]
 	var mul := 0.85 if h.carry else 0.72 if h.winded else 1.0

@@ -91,7 +91,10 @@ func _pressed(device: int) -> Dictionary:
 func _process(dt: float) -> void:
 	for d in pads.devices():
 		var e := _pressed(d)
-		if hud.menu >= 0: _menu_input(d, e); continue
+		if hud.menu >= 0:
+			_menu_input(d, e)
+			if hud.menu < 0: _settle()
+			continue
 		if e.start and not hud.title: _open_menu(); continue
 		if e.attack and pads.slot_of(d) < 0 and w.trans.is_empty() and w.scene != &"over" and w.scene != &"victory": join(d)
 	_tests(dt)
@@ -111,6 +114,10 @@ func _cycle(bus: String) -> void:
 	if AudioServer.is_bus_mute(i): AudioServer.set_bus_mute(i, false); AudioServer.set_bus_volume_db(i, 0.0)
 	elif v < 0.4: AudioServer.set_bus_mute(i, true)
 	else: AudioServer.set_bus_volume_db(i, linear_to_db(v - 0.35))
+
+## Whatever closed the menu is still held down. It must not count as a fresh press for the heroes.
+func _settle() -> void:
+	for s: int in pads.seats: w.hero(s).inp.copy_from(Pads.read(pads.seats[s])); w.hero(s).prev.copy_from(w.hero(s).inp)
 
 func _menu_input(d: int, e: Dictionary) -> void:
 	var n := hud.menu_items.size()
